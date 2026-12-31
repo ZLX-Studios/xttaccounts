@@ -58,7 +58,7 @@ Local storage:
 ## Files
 
 - `index.html` — auth + profile views in one page
-- `assets/css/main.css`, `assets/js/app.js` (`?v=10` cache-bust)
+- `assets/css/main.css`, `assets/js/app.js` (`?v=11` cache-bust)
 - `assets/img/xtt-logo-transparent.png` — canonical transparent logo
 - `404.html` — real 404
 - `CNAME` — `accounts.xtt.one`
@@ -95,9 +95,13 @@ python3 -m http.server 8000
 - White, light-only company-style page (forced light even in device dark mode). Only shown when a registered account is stored/signed in on this device: click the account — no password prompt — then a validating loading screen confirms the stored session/record internally and redirects with `?xuid=`. Registry gossip alone never grants sign-in.
 - No account detected → redirect to `/?signup=1&msg=...` with message, signup tab open.
 - Developer sign-in uses `#DEVELOPER%` and returns to developer.xtt.one with a 5-minute proof.
-- Cache `?v=10`.
+- Cache `?v=11`.
 
 ## Update: XUID redirect
 - Every account has a stable XUID (XTT Unique User Identifier, e.g. `xauth-7K3QX9A2MZ4P`), generated at signup and stored in the account record; its suffix never changes (profile/password/sync preserve it). Legacy accounts get a deterministic derived XUID, then stored.
 - After authorize sign-in, the redirect target ends with `/?xuid=<XUID>` — `https://developer.xtt.one/?xuid=xauth-…#authorize/…` for Developer, `/?xuid=xauth-…` for Accounts. Existing legacy `XTT-…` XUIDs migrate to `xauth-…` with the same suffix on read/sync.
 - XUID shown in the account select list and on the profile.
+
+## Update: minimalist auth pages
+- Sign-in/register (`index.html`) and authorize have **no top bar**: white, light-only, one centered card (logo, title, tabs/forms), almost no copy. The old registry wall-of-text is a tiny status line under the card; account recovery is a collapsed "Can't sign in?" section keeping the import-file flow. Profile view shares the white style.
+- Cache `?v=11`.

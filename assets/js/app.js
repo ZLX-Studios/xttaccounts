@@ -98,9 +98,9 @@ function registryStatus(mode, detail) {
   const el = $("#registryStatus");
   if (!el) return;
   el.textContent =
-    mode === "host" ? "Account registry: you are hosting it for everyone (" + detail + "). Keep this tab open." :
-    mode === "client" ? "Account registry: online — connected peer-to-peer." :
-    "Account registry: offline right now — retrying automatically. Accounts stored in this browser still work; others can't be checked yet.";
+    mode === "host" ? "Registry: hosting (" + detail + ")" :
+    mode === "client" ? "Registry: online" :
+    "Registry: offline — retrying";
 }
 function localRecords() {
   return Object.entries(loadUsers()).map(([username, u]) => ({ username, ...u }));
@@ -220,10 +220,6 @@ function render() {
   const loggedIn = Boolean(user);
   $("#authView").hidden = loggedIn;
   $("#profileView").hidden = !loggedIn;
-  $("#topRight").innerHTML = loggedIn
-    ? (isFounder(user) ? '<span class="pill badge-founder">★ Founder</span>' : "") +
-      '<span class="pill">@' + username + '</span><a class="pill" href="https://xtt.one/">xtt.one ↗</a>'
-    : '<a class="pill" href="https://xtt.one/">xtt.one ↗</a>';
   const httpNotice = $("#httpNotice");
   if (httpNotice) httpNotice.hidden =
     !(location.protocol === "http:" && location.hostname !== "localhost");

@@ -13,50 +13,33 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XTT Account</title>
 <meta name="description" content="accounts.xtt.one — your free XTT Account. XTT stores your account information so you can sign in again later.">
-<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=10">
+<link rel="stylesheet" href="/assets/css/main.css?v=11">
 </head>
-<body>
-<header class="topbar">
-  <a class="brand" href="/" aria-label="XTT Account home">
-    <img src="/assets/img/xtt-logo-transparent.png" alt="XTT">
-    <span class="brand-word">ACCOUNT</span>
-  </a>
-  <div class="top-right" id="topRight"></div>
-</header>
+<body class="authorize-page auth-page">
 
 <main class="main">
-  <div class="note note-honest">
-    <strong id="registryStatus">Account registry: connecting…</strong>
-    <p><strong>XTT stores your account information for future sign-ins</strong> — that's
-    how accounts work. Your profile and a salted PBKDF2 password hash (never your plain
-    password) are saved and synced through the XTT account registry, which currently runs
-    peer-to-peer like Paper Clash multiplayer until a dedicated XTT account backend takes
-    over. The registry host sees your hash and profile, so don't reuse an important
-    password. The offline/private promise belongs to XTTCHAT, not XTT Accounts.
-    <em>Export account file</em> is your extra backup.</p>
-  </div>
 
   <!-- AUTH VIEW -->
   <section id="authView">
-    <h1 class="shine">XTT Account</h1>
-    <p class="lede">One free account for everything XTT. We store your account information so you can sign in again.</p>
+   <div class="authorize-card auth-card">
+    <img class="auth-logo" src="/assets/img/xtt-logo-transparent.png" alt="XTT">
+    <h1>XTT Account</h1>
+    <p class="lede">One free account for everything XTT.</p>
 
     <div class="tabs" role="tablist" aria-label="Log in or sign up">
       <button class="tab active" id="tabLogin" role="tab" aria-selected="true" type="button">Log in</button>
       <button class="tab" id="tabSignup" role="tab" aria-selected="false" type="button">Sign up</button>
     </div>
 
-    <div class="card form" id="loginForm">
-      <p class="lede">Sign-in has its own page now.</p>
-      <a class="btn btn-primary btn-block" id="authorizeLink" href="/authorize/?id=#ACCOUNT%/[account]/account.select">Sign in with XTT Account</a>
-      <p class="muted center">Only shown when a registered account is detected — otherwise you'll be sent to sign up.</p>
-      <p class="muted center">No account yet? <a href="#" id="gotoSignup">Sign up free</a></p>
-      <p class="muted center"><a href="#recover">Account created on another address? Recover it below ↓</a></p>
+    <div class="form auth-form" id="loginForm">
+      <a class="btn btn-primary btn-block" id="authorizeLink" href="/authorize/?id=#ACCOUNT%/[account]/account.select">Sign in</a>
+      <p class="muted center auth-alt">No account yet? <a href="#" id="gotoSignup">Create one free</a></p>
     </div>
 
-    <form class="card form" id="signupForm" autocomplete="on" hidden>
+    <form class="form auth-form" id="signupForm" autocomplete="on" hidden>
       <label>Display name<input id="suDisplay" autocomplete="name" required maxlength="48" placeholder="How XTT should call you"></label>
       <label>Username<input id="suUser" autocomplete="username" required maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" placeholder="3–32 chars: letters, numbers, _ . -"></label>
       <label>Email <span class="muted">(optional, stored with your account)</span><input id="suEmail" type="email" autocomplete="email" maxlength="120" placeholder="you@example.com"></label>
@@ -64,35 +47,22 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
       <label>Confirm password<input id="suPass2" type="password" autocomplete="new-password" required placeholder="Same again"></label>
       <p class="error" id="signupError" role="alert" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">Create free account</button>
-      <p class="muted center">Free forever. Your account is stored for future sign-ins — export a backup too.</p>
+      <p class="muted center auth-alt">Free forever.</p>
     </form>
 
-    <div class="card form recover" id="recover">
-      <h2>Can't sign in? Recover your account</h2>
-      <p class="muted"><strong>Created your account on the old
-      <code>http://</code> address?</strong> Browsers keep <code>http://</code>
-      and <code>https://</code> storage completely separate, so your account
-      can exist on one and be invisible on the other. Same for
-      <a href="https://developer.xtt.one/">developer.xtt.one</a> and for a
-      different browser or device. It does <strong>not</strong> mean your
-      account is gone.</p>
-      <ol class="recover-steps">
-        <li>Open the address where you created the account, in this same
-          browser:
-          <a href="http://accounts.xtt.one/?stay=http">http://accounts.xtt.one/?stay=http</a>
-          (stays on HTTP so you can reach the stored account) or
-          <a href="https://accounts.xtt.one/">https://accounts.xtt.one/</a>.</li>
-        <li>Log in there and tap <strong>Export account file</strong>.</li>
-        <li>Come back here and import that file below, then log in.</li>
-      </ol>
-      <p class="muted">Also worth trying first: keep the tab where you created
-      the account open and retry sign-in here — the registry syncs
-      peer-to-peer while a host tab is online.</p>
-      <label class="file-label">Import account file (.xttaccount.json)
+    <details class="recover" id="recover">
+      <summary>Can't sign in?</summary>
+      <p class="muted">Created your account on another address or browser?
+      Open it there, export your account file, and import it here.</p>
+      <p class="muted"><a href="http://accounts.xtt.one/?stay=http">Old HTTP address</a> ·
+      <a href="https://developer.xtt.one/">developer.xtt.one</a></p>
+      <label class="file-label">Import account file
         <input id="importFileAuth" type="file" accept=".json,application/json">
       </label>
       <p class="error" id="importErrorAuth" role="alert" hidden></p>
-    </div>
+    </details>
+   </div>
+    <p class="muted center auth-status" id="registryStatus">Connecting…</p>
   </section>
 
   <div class="note note-honest" id="httpNotice" hidden>
@@ -176,15 +146,12 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
     </div>
   </section>
 
-  <footer class="foot">
-    <span>XTTACCOUNT · free forever</span>
-    <span class="muted">Account information stored for future sign-ins</span>
-  </footer>
+  <footer class="foot auth-foot"><span>XTT Account · free forever</span></footer>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=10"></script>
-<script src="/assets/js/app.js?v=10"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=11"></script>
+<script src="/assets/js/app.js?v=11"></script>
 </body>
 </html>
