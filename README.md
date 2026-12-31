@@ -58,7 +58,7 @@ Local storage:
 ## Files
 
 - `index.html` — auth + profile views in one page
-- `assets/css/main.css`, `assets/js/app.js` (`?v=7` cache-bust)
+- `assets/css/main.css`, `assets/js/app.js` (`?v=8` cache-bust)
 - `assets/img/xtt-logo-transparent.png` — canonical transparent logo
 - `404.html` — real 404
 - `CNAME` — `accounts.xtt.one`
@@ -95,4 +95,9 @@ python3 -m http.server 8000
 - Only shown when a registered account is detected (local users / registry cache / session): account select list + password authorize.
 - No account detected → redirect to `/?signup=1&msg=...` with message, signup tab open.
 - Developer sign-in uses `#DEVELOPER%` and returns to developer.xtt.one with a 5-minute proof.
-- Cache `?v=7`.
+- Cache `?v=8`.
+
+## Update: XUID redirect
+- Every account has a stable XUID (XTT Unique User Identifier, e.g. `XTT-7K3QX9A2MZ4P`), generated at signup and stored in the account record; it never changes (profile/password/sync preserve it). Legacy accounts get a deterministic derived XUID, then stored.
+- After authorize sign-in, the redirect target ends with `/?xuid=<XUID>` — `https://developer.xtt.one/?xuid=XTT-…#authorize/…` for Developer, `/?xuid=XTT-…` for Accounts.
+- XUID shown in the account select list and on the profile.

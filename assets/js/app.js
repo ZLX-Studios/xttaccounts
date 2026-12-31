@@ -29,6 +29,19 @@ const FOUNDER_EMAIL = "helloitsmilan_@xtt.one";
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 const isFounder = (u) => Boolean(u) && normEmail(u.email) === FOUNDER_EMAIL;
 const roleOf = (u) => isFounder(u) ? "founder" : "member";
+/* XUID (XTT Unique User Identifier): generated once at signup, stored in
+   the record, stable forever. Legacy accounts derive a deterministic one
+   (shared peer helper) which is then stored like any other. */
+const xuidOf = (u) => (typeof xttXuidOf !== "undefined" ? xttXuidOf(u || {})
+  : String((u && u.xuid) || "").toUpperCase());
+function newXuid() {
+  const taken = new Set(Object.values(loadUsers()).map((u) => xuidOf(u)));
+  for (;;) {
+    const bytes = xttRandomBytes(12);
+    const xuid = "XTT-" + Array.from(bytes, (b) => "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[b % 36]).join("");
+    if (!taken.has(xuid)) return xuid;
+  }
+}
 function loadUsers() {
   let raw;
   try { raw = JSON.parse(localStorage.getItem(USERS_KEY)) || {}; } catch (e) { return {}; }
@@ -38,7 +51,8 @@ function loadUsers() {
   for (const [key, u] of Object.entries(raw)) {
     if (!u || typeof u !== "object") continue;
     const username = String(u.username || key).trim().toLowerCase();
-    users[username] = { ...u, username, email: normEmail(u.email), role: roleOf(u) };
+    users[username] = { ...u, username, email: normEmail(u.email), role: roleOf(u),
+      xuid: xuidOf({ ...u, username }) };
   }
   return users;
 }
@@ -91,7 +105,9 @@ function cacheRecord(record) {
   const users = loadUsers();
   const username = String(record.username || "").trim().toLowerCase();
   const { username: _drop, ...rest } = record;
-  users[username] = { ...rest, username, email: normEmail(rest.email), role: roleOf(rest) };
+  const prev = users[username];
+  users[username] = { ...rest, username, email: normEmail(rest.email), role: roleOf(rest),
+    xuid: prev && prev.xuid ? prev.xuid : xuidOf({ ...rest, username }) };
   saveUsers(users);
 }
 /* Pull everything the registry knows into local users so sign-in and the
@@ -215,7 +231,8 @@ function render() {
   const badge = $("#profileBadge");
   if (badge) { badge.hidden = !isFounder(user);
     badge.textContent = isFounder(user) ? "★ Founder of XTT" : ""; }
-  $("#profileHandle").textContent = "@" + username + (user.email ? " · " + user.email : "");
+  $("#profileHandle").textContent = "@" + username + (user.email ? " · " + user.email : "") +
+    " · XUID " + xuidOf(user);
   $("#profileBio").textContent = user.bio || "";
   $("#profileBio").hidden = !user.bio;
   $("#profileSince").textContent = "Account created " +
@@ -256,7 +273,7 @@ $("#signupForm").addEventListener("submit", async (e) => {
   if (pass !== $("#suPass2").value) return showError("signupError", "Passwords don't match.");
   const salt = newSalt();
   const record = {
-    username, display, email, role: roleOf({ email }), bio: "", color: "#9b8cff",
+    username, xuid: newXuid(), display, email, role: roleOf({ email }), bio: "", color: "#9b8cff",
     created: new Date().toISOString(), updatedAt: Date.now(),
     salt, hash: await hashPassword(pass, salt),
   };
@@ -312,7 +329,7 @@ $("#editForm").addEventListener("submit", async (e) => {
   if (peer && peer.online) {
     const u = users[username];
     peer.request({ type: "update-profile", username, proof: u.hash,
-      patch: { display: u.display, email: u.email, bio: u.bio, color: u.color } })
+      patch: { display: u.display, email: u.email, bio: u.bio, color: u.color, xuid: xuidOf(u) } })
       .then((r) => { if (r && r.ok) cacheRecord(r.record); })
       .catch(() => {});
   }
@@ -392,7 +409,7 @@ async function importFile(file, errorId) {
     if (users[username] &&
         !confirm("An account @" + username + " already exists. Replace the stored copy with the imported one?"))
       return;
-    users[username] = data.account;
+    users[username] = { ...data.account, xuid: xuidOf({ ...data.account, username }) };
     saveUsers(users);
     setSession(null);
     render();

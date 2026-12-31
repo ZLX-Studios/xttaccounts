@@ -9,6 +9,7 @@ const USERS_KEY="xttaccounts.users.v1",SESSION_KEY="xttaccounts.session.v1",ITER
 const FOUNDER_EMAIL="helloitsmilan_@xtt.one";
 const normEmail=e=>String(e||"").trim().toLowerCase();
 const isFounder=u=>Boolean(u)&&normEmail(u.email)===FOUNDER_EMAIL;
+const xuidOf=u=>(typeof xttXuidOf!=="undefined"?xttXuidOf(u||{}):String((u&&u.xuid)||"").toUpperCase());
 function parseAuthorizeRoute(search,hash){
   const raw=String(search||"")+" "+String(hash||"");
   const joined=(String(search||"")+String(hash||"")).replace(/\s+/g,"");
@@ -23,10 +24,12 @@ if(typeof module!=="undefined"&&module.exports)module.exports={parseAuthorizeRou
 function loadUsers(){let raw;try{raw=JSON.parse(localStorage.getItem(USERS_KEY))||{}}catch(e){return{}}
   const users={};for(const[k,u]of Object.entries(raw)){if(!u||typeof u!=="object")continue;
   const username=String(u.username||k).trim().toLowerCase();
-  users[username]={...u,username,email:normEmail(u.email),role:isFounder(u)?"founder":"member"}}return users}
+  users[username]={...u,username,email:normEmail(u.email),role:isFounder(u)?"founder":"member",xuid:xuidOf({...u,username})}}return users}
 function saveUsers(u){localStorage.setItem(USERS_KEY,JSON.stringify(u))}
 function cacheRecord(r){if(!r||!r.username)return;const users=loadUsers();const username=String(r.username).toLowerCase();
-  users[username]={...r,username,email:normEmail(r.email),role:isFounder(r)?"founder":"member"};saveUsers(users)}
+  const prev=users[username];
+  users[username]={...r,username,email:normEmail(r.email),role:isFounder(r)?"founder":"member",
+    xuid:prev&&prev.xuid?prev.xuid:xuidOf({...r,username})};saveUsers(users)}
 function detectedAccounts(){
   const map=new Map();
   for(const u of Object.values(loadUsers()))map.set(u.username,u);
@@ -117,7 +120,7 @@ function renderSelect(){
     b.querySelector(".account-avatar").textContent=initials(a);
     b.querySelector(".account-avatar").style.background=a.color||"#9b8cff";
     b.querySelector("strong").textContent=a.display||a.username;
-    b.querySelector(".muted").textContent="@"+a.username+(a.email?" · "+a.email:"");
+    b.querySelector(".muted").textContent="@"+a.username+(a.email?" · "+a.email:"")+" · "+xuidOf(a);
     b.addEventListener("click",()=>{selected=a.username;renderSelect();$("#authPass").focus()});
     box.appendChild(b);
   }
@@ -155,11 +158,14 @@ $("#authorizeForm").addEventListener("submit",async e=>{
       cacheRecord(user);
       if(peer&&peer.online)peer.request({type:"sync-push",records:[user]}).catch(()=>{});
     }
-    localStorage.setItem(SESSION_KEY,JSON.stringify({username:user.username,since:new Date().toISOString()}));
+    user={...user,xuid:xuidOf(user)};cacheRecord(user);
+    localStorage.setItem(SESSION_KEY,JSON.stringify({username:user.username,xuid:user.xuid,since:new Date().toISOString()}));
+    /* Redirect back with the XUID at the end of the target URL: /?xuid=XTT-… */
+    const xuidQ="/?xuid="+encodeURIComponent(user.xuid);
     if(route&&/^developer$/i.test(route.id)){
       const ts=Date.now(),proof=shaHex(user.hash+":"+user.username+":"+ts);
-      location.replace("https://developer.xtt.one/#authorize/"+encodeURIComponent(user.username)+"/"+ts+"/"+proof);
-    }else location.replace("/");
+      location.replace("https://developer.xtt.one"+xuidQ+"#authorize/"+encodeURIComponent(user.username)+"/"+ts+"/"+proof);
+    }else location.replace(xuidQ);
   }finally{btn.disabled=false;btn.textContent="Authorize"}
 });
 init();
