@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XTT Account</title>
+<meta name="description" content="accounts.xtt.one — your free XTT Account. Sign up and log in, stored honestly in your browser until a backend exists.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
+<link rel="stylesheet" href="/assets/css/main.css?v=1">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="XTT Account home">
+    <img src="/assets/img/xtt-logo-transparent.png" alt="XTT">
+    <span class="brand-word">ACCOUNT</span>
+  </a>
+  <div class="top-right" id="topRight"></div>
+</header>
+
+<main class="main">
+  <div class="note note-honest">
+    <strong>Honest status: local-only for now.</strong>
+    <p>There is no XTT account server yet. Your account is created and stored
+    <strong>in this browser only</strong> (password salted + hashed with PBKDF2, never stored in plain text,
+    never sent anywhere). It won't follow you to another device — that's what
+    <em>Export account file</em> is for. When a real backend arrives, accounts can move up.</p>
+  </div>
+
+  <!-- AUTH VIEW -->
+  <section id="authView">
+    <h1 class="shine">XTT Account</h1>
+    <p class="lede">One free account for everything XTT. No email verification, no tracking, no nonsense.</p>
+
+    <div class="tabs" role="tablist" aria-label="Log in or sign up">
+      <button class="tab active" id="tabLogin" role="tab" aria-selected="true" type="button">Log in</button>
+      <button class="tab" id="tabSignup" role="tab" aria-selected="false" type="button">Sign up</button>
+    </div>
+
+    <form class="card form" id="loginForm" autocomplete="on">
+      <label>Username<input id="loginUser" autocomplete="username" required maxlength="32" placeholder="your-username"></label>
+      <label>Password<input id="loginPass" type="password" autocomplete="current-password" required placeholder="••••••••"></label>
+      <p class="error" id="loginError" role="alert" hidden></p>
+      <button class="btn btn-primary btn-block" type="submit">Log in</button>
+      <p class="muted center">No account on this browser yet? <a href="#" id="gotoSignup">Sign up free</a> or import an account file below.</p>
+    </form>
+
+    <form class="card form" id="signupForm" autocomplete="on" hidden>
+      <label>Display name<input id="suDisplay" autocomplete="name" required maxlength="48" placeholder="How XTT should call you"></label>
+      <label>Username<input id="suUser" autocomplete="username" required maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" placeholder="3–32 chars: letters, numbers, _ . -"></label>
+      <label>Email <span class="muted">(optional, stored locally only)</span><input id="suEmail" type="email" autocomplete="email" maxlength="120" placeholder="you@example.com"></label>
+      <label>Password<input id="suPass" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"></label>
+      <label>Confirm password<input id="suPass2" type="password" autocomplete="new-password" required placeholder="Same again"></label>
+      <p class="error" id="signupError" role="alert" hidden></p>
+      <button class="btn btn-primary btn-block" type="submit">Create free account</button>
+      <p class="muted center">Free forever. Stored in this browser — export a backup after signing up.</p>
+    </form>
+
+    <div class="card form">
+      <h2>Import account file</h2>
+      <p class="muted">Moving browsers or devices? Import the <code>.xttaccount.json</code> file you exported.</p>
+      <label class="file-label">Choose account file
+        <input id="importFileAuth" type="file" accept=".json,application/json">
+      </label>
+      <p class="error" id="importErrorAuth" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <!-- PROFILE VIEW -->
+  <section id="profileView" hidden>
+    <div class="profile-head">
+      <div class="avatar" id="avatar" aria-hidden="true">?</div>
+      <div class="profile-meta">
+        <h1 id="profileDisplay">—</h1>
+        <p class="muted" id="profileHandle">@—</p>
+        <p id="profileBio"></p>
+        <p class="muted small" id="profileSince"></p>
+      </div>
+      <button class="btn" id="logoutBtn" type="button">Log out</button>
+    </div>
+
+    <h2>Your XTT</h2>
+    <div class="cards">
+      <a class="card card-link" href="https://chat.xtt.one/" target="_blank" rel="noopener"><strong>XTTCHAT</strong><span>Servers, friends, messages.</span></a>
+      <a class="card card-link" href="https://search.xtt.one/" target="_blank" rel="noopener"><strong>XTTSEARCH</strong><span>Search + Pixie.</span></a>
+      <a class="card card-link" href="https://developer.xtt.one/" target="_blank" rel="noopener"><strong>DEVELOPER</strong><span>Portal, keys and tools.</span></a>
+      <a class="card card-link" href="https://download.xtt.one/" target="_blank" rel="noopener"><strong>DOWNLOAD</strong><span>Launcher and games.</span></a>
+      <a class="card card-link" href="https://docs.xtt.one/index/" target="_blank" rel="noopener"><strong>DOCS</strong><span>Guides and articles.</span></a>
+      <a class="card card-link" href="https://xtt.one/play/" target="_blank" rel="noopener"><strong>XTTPLAY</strong><span>Paper Clash and friends.</span></a>
+    </div>
+
+    <h2>Edit profile</h2>
+    <form class="card form" id="editForm" autocomplete="off">
+      <label>Display name<input id="editDisplay" maxlength="48" required></label>
+      <label>Email<input id="editEmail" type="email" maxlength="120"></label>
+      <label>Bio<textarea id="editBio" rows="3" maxlength="280" placeholder="Say something short."></textarea></label>
+      <label>Avatar color<input id="editColor" type="color" value="#9b8cff"></label>
+      <p class="error" id="editError" role="alert" hidden></p>
+      <button class="btn btn-primary" type="submit">Save profile</button>
+    </form>
+
+    <h2>Change password</h2>
+    <form class="card form" id="passForm" autocomplete="off">
+      <label>Current password<input id="passCurrent" type="password" autocomplete="current-password" required></label>
+      <label>New password<input id="passNew" type="password" autocomplete="new-password" required minlength="8"></label>
+      <label>Confirm new password<input id="passNew2" type="password" autocomplete="new-password" required></label>
+      <p class="error" id="passError" role="alert" hidden></p>
+      <button class="btn" type="submit">Change password</button>
+    </form>
+
+    <h2>Backup &amp; move</h2>
+    <div class="card form">
+      <p class="muted">Export downloads your account as a file (profile + salted password hash — <strong>treat it like a password</strong>, anyone with the file still needs your password to log in, but don't post it publicly). Import restores it in any browser.</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="exportBtn" type="button">Export account file</button>
+        <label class="file-label btn-like">Import account file
+          <input id="importFileProfile" type="file" accept=".json,application/json">
+        </label>
+      </div>
+      <p class="error" id="importErrorProfile" role="alert" hidden></p>
+    </div>
+
+    <h2>Danger zone</h2>
+    <div class="card form danger">
+      <p class="muted">Deleting removes this account from this browser permanently. Export first if you might want it back. There is no server copy to recover from.</p>
+      <label>Type your username to confirm<input id="deleteConfirm" autocomplete="off" placeholder="your-username"></label>
+      <button class="btn btn-danger" id="deleteBtn" type="button">Delete my account</button>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>XTTACCOUNT · free forever</span>
+    <span class="muted">Local-only until a backend exists · nothing sent to XTT</span>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/assets/js/app.js?v=1"></script>
+</body>
+</html>
