@@ -4,20 +4,31 @@ Free XTT Account signup / login. Static site, XTT style (black + Classic XTT
 Grey `#191919`, plain transparent logo top-left, violet accent, shine
 headline). No profanity on the page.
 
-## Honest status: local-only
+## How it works: PeerJS registry (like Paper Clash multiplayer)
 
-There is **no account server yet**, and the page says so up front. Accounts
-are created and stored **in the visitor's browser only**:
+There is **no account server**. `assets/js/xtt-accounts-peer.js` runs a
+host-election: the first visitor online claims the PeerJS id
+`xtt-accounts-registry-v1` and hosts the account registry; everyone else
+connects to that host over a data connection to register / log in / sync
+profile. Records are gossiped to connected clients and cached in each
+browser (`xttaccounts.registryCache.v1`), so when a host tab closes the next
+visitor takes over seeded from its cache. If nobody is hosting, accounts work
+locally and sync up when a registry is reachable.
+
+Honest limits, also stated on the page: the registry exists only while a
+host tab is open; the host sees salts + PBKDF2 hashes + profiles (plain
+passwords are never sent — login sends the client-computed hash); whoever
+claims the id first hosts it. Don't reuse an important password.
+
+Local storage:
 
 - Users in `localStorage` key `xttaccounts.users.v1`
   (`{ username: { display, email, bio, color, created, salt, hash } }`)
 - Session in `xttaccounts.session.v1`
 - Passwords: salted (16 random bytes) + **PBKDF2-HMAC-SHA-256, 120,000
   iterations** via WebCrypto. Plain passwords are never stored or sent.
-- An account does not follow you to another browser/device — export/import
-  is the bridge until a backend exists. Usernames are only unique per
-  browser for now; a backend will need a real uniqueness check and a
-  migration path (the export format is versioned for exactly that).
+- Usernames/emails are unique on the registry while it is online.
+  Export/import remains the offline backup bridge.
 
 ## Features
 

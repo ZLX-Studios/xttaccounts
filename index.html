@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XTT Account</title>
-<meta name="description" content="accounts.xtt.one — your free XTT Account. Sign up and log in, stored honestly in your browser until a backend exists.">
+<meta name="description" content="accounts.xtt.one — your free XTT Account. Peer-to-peer registry like Paper Clash multiplayer, local fallback when nobody is hosting.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=1">
+<link rel="stylesheet" href="/assets/css/main.css?v=2">
 </head>
 <body>
 <header class="topbar">
@@ -20,11 +20,14 @@
 
 <main class="main">
   <div class="note note-honest">
-    <strong>Honest status: local-only for now.</strong>
-    <p>There is no XTT account server yet. Your account is created and stored
-    <strong>in this browser only</strong> (password salted + hashed with PBKDF2, never stored in plain text,
-    never sent anywhere). It won't follow you to another device — that's what
-    <em>Export account file</em> is for. When a real backend arrives, accounts can move up.</p>
+    <strong id="registryStatus">Account registry: connecting…</strong>
+    <p>XTT Accounts work like Paper Clash multiplayer: no account server. The first
+    visitor online hosts the account registry over PeerJS, everyone else connects to
+    them, and records sync between browsers. If nobody is hosting, your account works
+    <strong>locally in this browser</strong> and syncs next time a registry is reachable.
+    Passwords are salted + PBKDF2-hashed in your browser — the plain password is never
+    sent — but the registry host sees your hash and profile, so don't reuse an
+    important password. <em>Export account file</em> is still your backup.</p>
   </div>
 
   <!-- AUTH VIEW -->
@@ -42,7 +45,7 @@
       <label>Password<input id="loginPass" type="password" autocomplete="current-password" required placeholder="••••••••"></label>
       <p class="error" id="loginError" role="alert" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">Log in</button>
-      <p class="muted center">No account on this browser yet? <a href="#" id="gotoSignup">Sign up free</a> or import an account file below.</p>
+      <p class="muted center">No account yet? <a href="#" id="gotoSignup">Sign up free</a> or import an account file below.</p>
     </form>
 
     <form class="card form" id="signupForm" autocomplete="on" hidden>
@@ -122,7 +125,7 @@
 
     <h2>Danger zone</h2>
     <div class="card form danger">
-      <p class="muted">Deleting removes this account from this browser permanently. Export first if you might want it back. There is no server copy to recover from.</p>
+      <p class="muted">Deleting removes this account from this browser and the peer registry. Export first if you might want it back.</p>
       <label>Type your username to confirm<input id="deleteConfirm" autocomplete="off" placeholder="your-username"></label>
       <button class="btn btn-danger" id="deleteBtn" type="button">Delete my account</button>
     </div>
@@ -130,11 +133,13 @@
 
   <footer class="foot">
     <span>XTTACCOUNT · free forever</span>
-    <span class="muted">Local-only until a backend exists · nothing sent to XTT</span>
+    <span class="muted">Peer registry + local fallback · no account server</span>
   </footer>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/assets/js/app.js?v=1"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=2"></script>
+<script src="/assets/js/app.js?v=2"></script>
 </body>
 </html>

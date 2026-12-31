@@ -1,8 +1,8 @@
 "use strict";
-/* XTT Account — local-only until a backend exists.
-   Accounts live in this browser's localStorage. Passwords are salted and
-   hashed with PBKDF2-HMAC-SHA-256 (WebCrypto); plain passwords are never
-   stored or sent anywhere. */
+/* XTT Account — PeerJS registry (like Paper Clash multiplayer) + local fallback.
+   First visitor online hosts "xtt-accounts-registry-v1"; others connect to it.
+   Passwords are salted + PBKDF2-hashed here; plain passwords are never sent.
+   When no registry is reachable, accounts live in this browser and sync later. */
 
 const $ = (s) => document.querySelector(s);
 const USERS_KEY = "xttaccounts.users.v1";
@@ -35,6 +35,39 @@ function setSession(username) {
   if (username) localStorage.setItem(SESSION_KEY, JSON.stringify({ username, since: new Date().toISOString() }));
   else localStorage.removeItem(SESSION_KEY);
 }
+
+/* ---------- peer registry ---------- */
+let peer = null;
+function registryStatus(mode, detail) {
+  const el = $("#registryStatus");
+  if (!el) return;
+  el.textContent =
+    mode === "host" ? "Account registry: you are hosting it for everyone (" + detail + "). Keep this tab open." :
+    mode === "client" ? "Account registry: online — connected peer-to-peer." :
+    "Account registry: offline right now — local mode, will sync when a host appears.";
+}
+function localRecords() {
+  return Object.entries(loadUsers()).map(([username, u]) => ({ username, ...u }));
+}
+function cacheRecord(record) {
+  if (!record) return;
+  const users = loadUsers();
+  const { username, ...rest } = record;
+  users[username] = rest;
+  saveUsers(users);
+}
+async function startPeer() {
+  if (typeof XttAccountsPeer === "undefined") { registryStatus("offline"); return; }
+  peer = new XttAccountsPeer({ onStatus: registryStatus, seedRecords: localRecords,
+    onRecords: () => render() });
+  await peer.start();
+  /* Push any local-only accounts up so they exist on the registry too. */
+  if (peer.online) {
+    const mine = localRecords();
+    if (mine.length) peer.request({ type: "sync-push", records: mine }).catch(() => {});
+  }
+}
+const peerReady = startPeer();
 
 /* ---------- password hashing (PBKDF2) ---------- */
 const enc = new TextEncoder();
@@ -112,15 +145,27 @@ $("#signupForm").addEventListener("submit", async (e) => {
     return showError("signupError", "Username must be 3–32 characters: letters, numbers, _ . -");
   if (pass.length < 8) return showError("signupError", "Password needs at least 8 characters.");
   if (pass !== $("#suPass2").value) return showError("signupError", "Passwords don't match.");
-  const users = loadUsers();
-  if (users[username])
-    return showError("signupError", "That username already exists in this browser. Log in, or pick another.");
   const salt = newSalt();
-  users[username] = {
-    display, email, bio: "", color: "#9b8cff",
-    created: new Date().toISOString(), salt, hash: await hashPassword(pass, salt),
+  const record = {
+    username, display, email, bio: "", color: "#9b8cff",
+    created: new Date().toISOString(), updatedAt: Date.now(),
+    salt, hash: await hashPassword(pass, salt),
   };
-  saveUsers(users);
+  await peerReady;
+  if (peer && peer.online) {
+    const reply = await peer.request({ type: "register", record }).catch(() => null);
+    if (reply && !reply.ok)
+      return showError("signupError", reply.error === "username-taken"
+        ? "That username is taken on the XTT registry. Log in, or pick another."
+        : reply.error === "email-taken" ? "That email is already registered."
+        : "Registry rejected the signup (" + reply.error + ").");
+    if (reply && reply.ok) cacheRecord(reply.record);
+    else cacheRecord(record);
+  } else {
+    if (loadUsers()[username])
+      return showError("signupError", "That username already exists in this browser. Log in, or pick another.");
+    cacheRecord(record);
+  }
   setSession(username);
   e.target.reset();
   render();
@@ -132,11 +177,31 @@ $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("loginError", "");
   const username = normUser($("#loginUser").value);
-  const user = loadUsers()[username];
-  if (!user)
-    return showError("loginError", "No account with that username in this browser. Sign up, or import your account file.");
-  if (!(await verify(user, $("#loginPass").value)))
-    return showError("loginError", "Wrong password.");
+  const pass = $("#loginPass").value;
+  await peerReady;
+  let user = null;
+  if (peer && peer.online) {
+    const saltReply = await peer.request({ type: "get-salt", username }).catch(() => null);
+    if (saltReply && saltReply.ok) {
+      const hash = await hashPassword(pass, saltReply.salt);
+      const reply = await peer.request({ type: "login", username, hash }).catch(() => null);
+      if (reply && reply.ok) { cacheRecord(reply.record); user = loadUsers()[username]; }
+      else if (reply && reply.error === "wrong-password")
+        return showError("loginError", "Wrong password.");
+    }
+  }
+  if (!user) {
+    user = loadUsers()[username];
+    if (!user)
+      return showError("loginError", peer && peer.online
+        ? "No account with that username on the registry or in this browser. Sign up free."
+        : "Registry offline and no account with that username in this browser. Sign up, or import your account file.");
+    if (!(await verify(user, pass)))
+      return showError("loginError", "Wrong password.");
+    /* Local-only account + registry now online: publish it for other devices. */
+    if (peer && peer.online)
+      peer.request({ type: "sync-push", records: [{ username, ...user }] }).catch(() => {});
+  }
   setSession(username);
   e.target.reset();
   render();
@@ -147,7 +212,7 @@ $("#logoutBtn").addEventListener("click", () => {
 });
 
 /* ---------- edit profile ---------- */
-$("#editForm").addEventListener("submit", (e) => {
+$("#editForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("editError", "");
   const username = currentUsername();
@@ -161,8 +226,16 @@ $("#editForm").addEventListener("submit", (e) => {
     bio: $("#editBio").value.trim(),
     color: $("#editColor").value,
   });
+  users[username].updatedAt = Date.now();
   saveUsers(users);
   render();
+  if (peer && peer.online) {
+    const u = users[username];
+    peer.request({ type: "update-profile", username, proof: u.hash,
+      patch: { display: u.display, email: u.email, bio: u.bio, color: u.color } })
+      .then((r) => { if (r && r.ok) cacheRecord(r.record); })
+      .catch(() => {});
+  }
   toast("Profile saved ✓");
 });
 
@@ -179,9 +252,14 @@ $("#passForm").addEventListener("submit", async (e) => {
   const next = $("#passNew").value;
   if (next.length < 8) return showError("passError", "New password needs at least 8 characters.");
   if (next !== $("#passNew2").value) return showError("passError", "New passwords don't match.");
+  const oldHash = user.hash;
   user.salt = newSalt();
   user.hash = await hashPassword(next, user.salt);
+  user.updatedAt = Date.now();
   saveUsers(users);
+  if (peer && peer.online)
+    peer.request({ type: "change-password", username, proof: oldHash,
+      salt: user.salt, hash: user.hash }).catch(() => {});
   e.target.reset();
   toast("Password changed ✓ Export a fresh backup.");
 });
@@ -244,8 +322,11 @@ $("#deleteBtn").addEventListener("click", () => {
   }
   if (!confirm("Delete @" + username + " from this browser permanently? There is no server copy.")) return;
   const users = loadUsers();
+  const proof = users[username] && users[username].hash;
   delete users[username];
   saveUsers(users);
+  if (peer && peer.online && proof)
+    peer.request({ type: "delete", username, proof }).catch(() => {});
   setSession(null);
   render();
   toast("Account deleted");
