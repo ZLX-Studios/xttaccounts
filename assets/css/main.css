@@ -92,3 +92,7 @@ a.card-link:hover{border-color:var(--accent);text-decoration:none}
 .recover-steps strong{color:var(--text)}
 .note-export{border-left-color:var(--ok);margin-bottom:22px}
 .note-export .btn-row{margin-top:12px}
+
+.account-choice{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;color:var(--text);font:inherit;margin:0 0 10px}
+.account-choice.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.account-avatar{width:52px;height:52px;font-size:1.15rem}

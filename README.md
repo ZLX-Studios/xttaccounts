@@ -58,7 +58,7 @@ Local storage:
 ## Files
 
 - `index.html` — auth + profile views in one page
-- `assets/css/main.css`, `assets/js/app.js` (`?v=6` cache-bust)
+- `assets/css/main.css`, `assets/js/app.js` (`?v=7` cache-bust)
 - `assets/img/xtt-logo-transparent.png` — canonical transparent logo
 - `404.html` — real 404
 - `CNAME` — `accounts.xtt.one`
@@ -89,3 +89,10 @@ cd xttaccounts-repo
 python3 -m http.server 8000
 # open http://localhost:8000/
 ```
+
+## Update: authorize sign-in page
+- Sign-in is its own page: `accounts.xtt.one/authorize/?id=#ID%/[account]/account.select` (literal format; search+hash recombined, encoded forms accepted).
+- Only shown when a registered account is detected (local users / registry cache / session): account select list + password authorize.
+- No account detected → redirect to `/?signup=1&msg=...` with message, signup tab open.
+- Developer sign-in uses `#DEVELOPER%` and returns to developer.xtt.one with a 5-minute proof.
+- Cache `?v=7`.

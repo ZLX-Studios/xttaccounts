@@ -109,7 +109,7 @@ function importRegistryCache() {
 async function startPeer() {
   if (typeof XttAccountsPeer === "undefined") { registryStatus("offline"); return; }
   peer = new XttAccountsPeer({ onStatus: registryStatus, seedRecords: localRecords,
-    onRecords: () => { importRegistryCache(); render(); } });
+    onRecords: () => { importRegistryCache(); render(); updateAuthorizeLink(); } });
   await peer.start();
   importRegistryCache();
   /* Push stored accounts up so the registry has them for future sign-ins. */
@@ -283,75 +283,9 @@ $("#signupForm").addEventListener("submit", async (e) => {
     : "Welcome to XTT, " + display + " ✓ Export your account file above.");
 });
 
-/* ---------- login / logout ---------- */
-$("#loginForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  showError("loginError", "");
-  const identifier = $("#loginUser").value.trim().toLowerCase();
-  const pass = $("#loginPass").value;
-  const btn = $("#loginBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "Checking registry…"; }
-  try {
-    await peerReady;
-    /* Registry offline at page load doesn't mean offline now: re-run
-       host election once before deciding we can't check the account. */
-    if (peer && !peer.online) await peer.retryNow(6000).catch(() => "offline");
-    importRegistryCache();
-    /* Three different "not found" situations, three different messages:
-       - registry answered, doesn't know it (fresh host / created on
-         another address or while no host was online)
-       - registry unreachable, can't check at all
-       - wrong password
-       None of them proves the account doesn't exist. */
-    let registryState = peer && peer.online ? "unreachable" : "offline";
-    let username = null, user = null;
-    if (peer && peer.online) {
-      const saltReply = await peer.request({ type: "get-salt", identifier }).catch(() => null);
-      if (saltReply && saltReply.ok) {
-        registryState = "answered";
-        username = saltReply.username;
-        const hash = await hashPassword(pass, saltReply.salt);
-        const reply = await peer.request({ type: "login", identifier, username, hash }).catch(() => null);
-        if (reply && reply.ok) { cacheRecord(reply.record); username = reply.record.username; user = loadUsers()[username]; }
-        else if (reply && reply.error === "wrong-password")
-          return showError("loginError", "Wrong password for that account.");
-        else registryState = "unreachable";
-      } else if (saltReply && saltReply.error === "no-such-user") {
-        registryState = "answered-unknown";
-      }
-    }
-    if (!user) {
-      const found = findLocalAccount(identifier);
-      if (!found) {
-        const recover = " If you created it on the old http:// address, open " +
-          "http://accounts.xtt.one/?stay=http in this same browser, export your " +
-          "account file there, then import it in the recovery box below.";
-        return showError("loginError",
-          registryState === "answered-unknown"
-            ? "The registry answered but doesn't know this account yet. That doesn't " +
-              "mean it doesn't exist — it may have been created on another address " +
-              "(http vs https), browser or device, or while no registry host was " +
-              "online." + recover
-            : "Couldn't reach the account registry, and no copy of this account is " +
-              "stored in this browser at this address — so it can't be checked right " +
-              "now. That doesn't mean it doesn't exist. Retry in a moment (keep the " +
-              "tab where you created it open), or recover it below." + recover);
-      }
-      username = found.username; user = found.user;
-      if (!(await verify(user, pass)))
-        return showError("loginError", "Wrong password for that account.");
-      /* Stored account + registry online: publish it for sign-ins on other devices. */
-      if (peer && peer.online)
-        peer.request({ type: "sync-push", records: [{ username, ...user }] }).catch(() => {});
-    }
-    setSession(username);
-    e.target.reset();
-    render();
-    toast(isFounder(user) ? "Welcome back, Founder ★" : "Welcome back, " + user.display + " ✓");
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "Log in"; }
-  }
-});
+/* Sign-in lives on /authorize/?id=#ACCOUNT%/[account]/account.select */
+function updateAuthorizeLink(){const l=$("#authorizeLink");if(!l)return;const known=Object.keys(loadUsers());
+  l.href="/authorize/?id=#ACCOUNT%/"+(known.length?encodeURIComponent(known[0]):"[account]")+"/account.select"}
 $("#logoutBtn").addEventListener("click", () => {
   setSession(null); render(); toast("Logged out");
 });
@@ -462,8 +396,7 @@ async function importFile(file, errorId) {
     saveUsers(users);
     setSession(null);
     render();
-    showTab("login");
-    $("#loginUser").value = username;
+    updateAuthorizeLink();showTab("login");
     toast("Imported @" + username + " — log in with its password");
   } catch (err) {
     showError(errorId, "Import failed: " + err.message);
@@ -499,4 +432,9 @@ $("#deleteBtn").addEventListener("click", () => {
 });
 
 /* ---------- init ---------- */
-render();
+render();updateAuthorizeLink();
+(function(){const q=new URLSearchParams(location.search);
+  if(q.get("signup")==="1"&&!currentUsername())showTab("signup");
+  const msg=q.get("msg");if(msg&&!currentUsername()){showError("signupError",msg);toast(msg)}
+  if(q.has("signup")||q.has("msg"))history.replaceState(null,"",location.pathname+location.hash);
+})();
