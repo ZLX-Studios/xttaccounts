@@ -6,14 +6,14 @@ headline). No profanity on the page.
 
 ## How it works: PeerJS registry (like Paper Clash multiplayer)
 
-There is **no account server**. `assets/js/xtt-accounts-peer.js` runs a
+**XTT stores account information for future sign-ins** — that's how accounts work. Currently `assets/js/xtt-accounts-peer.js` runs a
 host-election: the first visitor online claims the PeerJS id
 `xtt-accounts-registry-v1` and hosts the account registry; everyone else
 connects to that host over a data connection to register / log in / sync
 profile. Records are gossiped to connected clients and cached in each
 browser (`xttaccounts.registryCache.v1`), so when a host tab closes the next
 visitor takes over seeded from its cache. If nobody is hosting, accounts work
-locally and sync up when a registry is reachable.
+in the stored registry cache and sync up when a registry is reachable, until a dedicated XTT account backend takes over. The offline/private promise belongs to XTTCHAT, not XTT Accounts.
 
 Honest limits, also stated on the page: the registry exists only while a
 host tab is open; the host sees salts + PBKDF2 hashes + profiles (plain
@@ -28,7 +28,7 @@ Local storage:
 - Passwords: salted (16 random bytes) + **PBKDF2-HMAC-SHA-256, 120,000
   iterations** via WebCrypto. Plain passwords are never stored or sent.
 - Usernames/emails are unique on the registry while it is online.
-  Export/import remains the offline backup bridge.
+  Export/import remains an extra backup bridge.
 
 ## Features
 
@@ -41,12 +41,12 @@ Local storage:
   `xttaccount` v1 — contains profile + salted hash; treat like a password)
 - **Import account file** on the auth screen and in profile (asks before
   replacing an existing same-username account; requires login afterwards)
-- Delete account (type username + confirm; no server copy to recover)
+- Delete account (type username + confirm; removes the stored account)
 
 ## Files
 
 - `index.html` — auth + profile views in one page
-- `assets/css/main.css`, `assets/js/app.js` (`?v=1` cache-bust)
+- `assets/css/main.css`, `assets/js/app.js` (`?v=3` cache-bust)
 - `assets/img/xtt-logo-transparent.png` — canonical transparent logo
 - `404.html` — real 404
 - `CNAME` — `accounts.xtt.one`

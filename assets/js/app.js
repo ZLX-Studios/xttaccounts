@@ -1,8 +1,8 @@
 "use strict";
-/* XTT Account — PeerJS registry (like Paper Clash multiplayer) + local fallback.
-   First visitor online hosts "xtt-accounts-registry-v1"; others connect to it.
-   Passwords are salted + PBKDF2-hashed here; plain passwords are never sent.
-   When no registry is reachable, accounts live in this browser and sync later. */
+/* XTT Account — account information is stored for future sign-ins and synced
+   through the PeerJS registry (like Paper Clash multiplayer) until a dedicated
+   XTT account backend takes over. Passwords are salted + PBKDF2-hashed;
+   plain passwords are never stored or sent. */
 
 const $ = (s) => document.querySelector(s);
 const USERS_KEY = "xttaccounts.users.v1";
@@ -44,7 +44,7 @@ function registryStatus(mode, detail) {
   el.textContent =
     mode === "host" ? "Account registry: you are hosting it for everyone (" + detail + "). Keep this tab open." :
     mode === "client" ? "Account registry: online — connected peer-to-peer." :
-    "Account registry: offline right now — local mode, will sync when a host appears.";
+    "Account registry: syncing — your stored account will connect when a host appears.";
 }
 function localRecords() {
   return Object.entries(loadUsers()).map(([username, u]) => ({ username, ...u }));
@@ -61,7 +61,7 @@ async function startPeer() {
   peer = new XttAccountsPeer({ onStatus: registryStatus, seedRecords: localRecords,
     onRecords: () => render() });
   await peer.start();
-  /* Push any local-only accounts up so they exist on the registry too. */
+  /* Push stored accounts up so the registry has them for future sign-ins. */
   if (peer.online) {
     const mine = localRecords();
     if (mine.length) peer.request({ type: "sync-push", records: mine }).catch(() => {});
@@ -111,7 +111,7 @@ function render() {
   $("#profileBio").hidden = !user.bio;
   $("#profileSince").textContent = "Account created " +
     new Date(user.created).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) +
-    " · stored in this browser";
+    " · stored by XTT for future sign-ins";
   $("#editDisplay").value = user.display;
   $("#editEmail").value = user.email || "";
   $("#editBio").value = user.bio || "";
@@ -163,7 +163,7 @@ $("#signupForm").addEventListener("submit", async (e) => {
     else cacheRecord(record);
   } else {
     if (loadUsers()[username])
-      return showError("signupError", "That username already exists in this browser. Log in, or pick another.");
+      return showError("signupError", "That username is already registered. Log in, or pick another.");
     cacheRecord(record);
   }
   setSession(username);
@@ -194,11 +194,11 @@ $("#loginForm").addEventListener("submit", async (e) => {
     user = loadUsers()[username];
     if (!user)
       return showError("loginError", peer && peer.online
-        ? "No account with that username on the registry or in this browser. Sign up free."
-        : "Registry offline and no account with that username in this browser. Sign up, or import your account file.");
+        ? "No XTT account with that username. Sign up free."
+        : "Registry is syncing and no stored account was found here. Try again shortly, sign up, or import your account file.");
     if (!(await verify(user, pass)))
       return showError("loginError", "Wrong password.");
-    /* Local-only account + registry now online: publish it for other devices. */
+    /* Stored account + registry online: publish it for sign-ins on other devices. */
     if (peer && peer.online)
       peer.request({ type: "sync-push", records: [{ username, ...user }] }).catch(() => {});
   }
@@ -290,7 +290,7 @@ async function importFile(file, errorId) {
     const username = normUser(String(data.username));
     const users = loadUsers();
     if (users[username] &&
-        !confirm("An account @" + username + " already exists in this browser. Replace it with the imported one?"))
+        !confirm("An account @" + username + " already exists. Replace the stored copy with the imported one?"))
       return;
     users[username] = data.account;
     saveUsers(users);
@@ -320,7 +320,7 @@ $("#deleteBtn").addEventListener("click", () => {
     toast("Type your username exactly to confirm");
     return;
   }
-  if (!confirm("Delete @" + username + " from this browser permanently? There is no server copy.")) return;
+  if (!confirm("Delete @" + username + " permanently? This removes your stored XTT account.")) return;
   const users = loadUsers();
   const proof = users[username] && users[username].hash;
   delete users[username];

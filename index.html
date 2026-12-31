@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XTT Account</title>
-<meta name="description" content="accounts.xtt.one — your free XTT Account. Peer-to-peer registry like Paper Clash multiplayer, local fallback when nobody is hosting.">
+<meta name="description" content="accounts.xtt.one — your free XTT Account. XTT stores your account information so you can sign in again later.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=2">
+<link rel="stylesheet" href="/assets/css/main.css?v=3">
 </head>
 <body>
 <header class="topbar">
@@ -21,19 +21,19 @@
 <main class="main">
   <div class="note note-honest">
     <strong id="registryStatus">Account registry: connecting…</strong>
-    <p>XTT Accounts work like Paper Clash multiplayer: no account server. The first
-    visitor online hosts the account registry over PeerJS, everyone else connects to
-    them, and records sync between browsers. If nobody is hosting, your account works
-    <strong>locally in this browser</strong> and syncs next time a registry is reachable.
-    Passwords are salted + PBKDF2-hashed in your browser — the plain password is never
-    sent — but the registry host sees your hash and profile, so don't reuse an
-    important password. <em>Export account file</em> is still your backup.</p>
+    <p><strong>XTT stores your account information for future sign-ins</strong> — that's
+    how accounts work. Your profile and a salted PBKDF2 password hash (never your plain
+    password) are saved and synced through the XTT account registry, which currently runs
+    peer-to-peer like Paper Clash multiplayer until a dedicated XTT account backend takes
+    over. The registry host sees your hash and profile, so don't reuse an important
+    password. The offline/private promise belongs to XTTCHAT, not XTT Accounts.
+    <em>Export account file</em> is your extra backup.</p>
   </div>
 
   <!-- AUTH VIEW -->
   <section id="authView">
     <h1 class="shine">XTT Account</h1>
-    <p class="lede">One free account for everything XTT. No email verification, no tracking, no nonsense.</p>
+    <p class="lede">One free account for everything XTT. We store your account information so you can sign in again.</p>
 
     <div class="tabs" role="tablist" aria-label="Log in or sign up">
       <button class="tab active" id="tabLogin" role="tab" aria-selected="true" type="button">Log in</button>
@@ -51,12 +51,12 @@
     <form class="card form" id="signupForm" autocomplete="on" hidden>
       <label>Display name<input id="suDisplay" autocomplete="name" required maxlength="48" placeholder="How XTT should call you"></label>
       <label>Username<input id="suUser" autocomplete="username" required maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" placeholder="3–32 chars: letters, numbers, _ . -"></label>
-      <label>Email <span class="muted">(optional, stored locally only)</span><input id="suEmail" type="email" autocomplete="email" maxlength="120" placeholder="you@example.com"></label>
+      <label>Email <span class="muted">(optional, stored with your account)</span><input id="suEmail" type="email" autocomplete="email" maxlength="120" placeholder="you@example.com"></label>
       <label>Password<input id="suPass" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"></label>
       <label>Confirm password<input id="suPass2" type="password" autocomplete="new-password" required placeholder="Same again"></label>
       <p class="error" id="signupError" role="alert" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">Create free account</button>
-      <p class="muted center">Free forever. Stored in this browser — export a backup after signing up.</p>
+      <p class="muted center">Free forever. Your account is stored for future sign-ins — export a backup too.</p>
     </form>
 
     <div class="card form">
@@ -125,7 +125,7 @@
 
     <h2>Danger zone</h2>
     <div class="card form danger">
-      <p class="muted">Deleting removes this account from this browser and the peer registry. Export first if you might want it back.</p>
+      <p class="muted">Deleting removes this stored account from XTT's registry and this browser. Export first if you might want it back.</p>
       <label>Type your username to confirm<input id="deleteConfirm" autocomplete="off" placeholder="your-username"></label>
       <button class="btn btn-danger" id="deleteBtn" type="button">Delete my account</button>
     </div>
@@ -133,13 +133,13 @@
 
   <footer class="foot">
     <span>XTTACCOUNT · free forever</span>
-    <span class="muted">Peer registry + local fallback · no account server</span>
+    <span class="muted">Account information stored for future sign-ins</span>
   </footer>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=2"></script>
-<script src="/assets/js/app.js?v=2"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=3"></script>
+<script src="/assets/js/app.js?v=3"></script>
 </body>
 </html>
