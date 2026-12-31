@@ -46,7 +46,7 @@ Local storage:
 ## Files
 
 - `index.html` — auth + profile views in one page
-- `assets/css/main.css`, `assets/js/app.js` (`?v=3` cache-bust)
+- `assets/css/main.css`, `assets/js/app.js` (`?v=4` cache-bust)
 - `assets/img/xtt-logo-transparent.png` — canonical transparent logo
 - `404.html` — real 404
 - `CNAME` — `accounts.xtt.one`
