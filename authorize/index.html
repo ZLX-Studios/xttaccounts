@@ -7,35 +7,46 @@ if(location.protocol==="http:"&&h!=="localhost"&&h!=="127.0.0.1"&&h!=="[::1]"&&h
 location.replace("https://"+location.host+location.pathname+location.search+location.hash);})();</script>
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
 <title>Authorize · XTT Account</title>
 <meta name="description" content="Sign in with your XTT Account.">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=8">
+<link rel="stylesheet" href="/assets/css/main.css?v=10">
 </head>
-<body>
+<body class="authorize-page">
 <header class="topbar">
   <a class="brand" href="/" aria-label="XTT Account home"><img src="/assets/img/xtt-logo-transparent.png" alt="XTT"><span class="brand-word">ACCOUNT</span></a>
   <div class="top-right"><span class="pill">Authorize</span></div>
 </header>
-<main class="main">
-  <section id="authorizeView" hidden>
-    <h1 class="shine">Choose your account</h1>
-    <p class="lede" id="authorizeLede">Sign in to continue.</p>
-    <div id="accountSelect" role="listbox" aria-label="Detected XTT accounts"></div>
-    <form class="card form" id="authorizeForm" autocomplete="on">
-      <label>Password<input id="authPass" type="password" autocomplete="current-password" required placeholder="••••••••"></label>
+<main class="main authorize-main">
+  <div class="authorize-card">
+    <section id="checkingView" class="authorize-state" aria-live="polite">
+      <div class="authorize-spinner" aria-hidden="true"></div>
+      <h1>Checking for your account…</h1>
+      <p class="lede">Looking for a registered XTT Account on this device.</p>
+    </section>
+
+    <section id="authorizeView" hidden>
+      <h1>Choose your account</h1>
+      <p class="lede" id="authorizeLede">Sign in to continue.</p>
+      <div id="accountSelect" role="listbox" aria-label="Detected XTT accounts"></div>
       <p class="error" id="authError" role="alert" hidden></p>
-      <button class="btn btn-primary btn-block" id="authBtn" type="submit">Authorize</button>
-      <p class="muted center">Not you? <a href="/?signup=1">Create a free XTT Account</a></p>
-    </form>
-  </section>
-  <section id="checkingView"><h1 class="shine">Checking for your account…</h1><p class="lede">Looking for a registered XTT Account on this device.</p></section>
+      <p class="muted center authorize-create">Not you? <a href="/?signup=1">Create a free XTT Account</a></p>
+    </section>
+
+    <section id="validatingView" class="authorize-state" aria-live="polite" hidden>
+      <div class="authorize-spinner" aria-hidden="true"></div>
+      <h1>Validating your request…</h1>
+      <p class="lede" id="validatingText">Confirming your account and preparing your redirect.</p>
+      <div class="authorize-progress" aria-hidden="true"><span></span></div>
+    </section>
+  </div>
   <footer class="foot"><span>XTTACCOUNT · free forever</span><span class="muted" id="registryStatus">Account registry: connecting…</span></footer>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=8"></script>
-<script src="/assets/js/authorize.js?v=8"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=10"></script>
+<script src="/assets/js/authorize.js?v=10"></script>
 </body>
 </html>

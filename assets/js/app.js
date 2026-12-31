@@ -29,16 +29,21 @@ const FOUNDER_EMAIL = "helloitsmilan_@xtt.one";
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 const isFounder = (u) => Boolean(u) && normEmail(u.email) === FOUNDER_EMAIL;
 const roleOf = (u) => isFounder(u) ? "founder" : "member";
-/* XUID (XTT Unique User Identifier): generated once at signup, stored in
-   the record, stable forever. Legacy accounts derive a deterministic one
-   (shared peer helper) which is then stored like any other. */
+/* XUID (XTT Unique User Identifier, xauth-…): generated once at signup,
+   stored in the record, suffix stable forever. Legacy XTT-… values migrate
+   to xauth-… with the same suffix. Legacy accounts derive a deterministic
+   one (shared peer helper) which is then stored like any other. */
+const normXuid = (x) => {
+  const m = String(x || "").trim().match(/^(?:xauth|XTT)-([A-Za-z0-9]{8,24})$/i);
+  return m ? "xauth-" + m[1].toUpperCase() : String(x || "").trim();
+};
 const xuidOf = (u) => (typeof xttXuidOf !== "undefined" ? xttXuidOf(u || {})
-  : String((u && u.xuid) || "").toUpperCase());
+  : normXuid(u && u.xuid));
 function newXuid() {
   const taken = new Set(Object.values(loadUsers()).map((u) => xuidOf(u)));
   for (;;) {
     const bytes = xttRandomBytes(12);
-    const xuid = "XTT-" + Array.from(bytes, (b) => "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[b % 36]).join("");
+    const xuid = "xauth-" + Array.from(bytes, (b) => "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[b % 36]).join("");
     if (!taken.has(xuid)) return xuid;
   }
 }
@@ -107,7 +112,7 @@ function cacheRecord(record) {
   const { username: _drop, ...rest } = record;
   const prev = users[username];
   users[username] = { ...rest, username, email: normEmail(rest.email), role: roleOf(rest),
-    xuid: prev && prev.xuid ? prev.xuid : xuidOf({ ...rest, username }) };
+    xuid: prev && prev.xuid ? xuidOf(prev) : xuidOf({ ...rest, username }) };
   saveUsers(users);
 }
 /* Pull everything the registry knows into local users so sign-in and the

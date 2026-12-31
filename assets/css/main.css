@@ -96,3 +96,58 @@ a.card-link:hover{border-color:var(--accent);text-decoration:none}
 .account-choice{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;color:var(--text);font:inherit;margin:0 0 10px}
 .account-choice.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .account-avatar{width:52px;height:52px;font-size:1.15rem}
+
+/* Authorize is a clean, white, company-style sign-in page. It is light
+   only, even when the device/browser is set to dark mode. */
+.authorize-page{
+  color-scheme:only light;
+  --bg:#fff;--grey:#f1f3f4;--panel:#fff;--line:#dadce0;
+  --text:#202124;--muted:#5f6368;--accent:#6f5fe0;--accent-dim:#5b4bc4;
+  --bad:#b3261e;background:#fff;color:#202124;
+}
+.authorize-page .topbar{background:#fff;border-bottom:1px solid #e8eaed}
+.authorize-page .brand{color:#202124}
+.authorize-page .brand img{filter:invert(1)}
+.authorize-page .brand-word{color:#5f6368}
+.authorize-page .pill{background:#fff;border-color:#dadce0;color:#3c4043}
+.authorize-page .authorize-main{max-width:560px;padding-top:56px}
+.authorize-card{background:#fff;border:1px solid #dadce0;border-radius:24px;
+  box-shadow:0 1px 2px rgba(60,64,67,.08),0 12px 32px rgba(60,64,67,.10);
+  padding:40px 40px 32px}
+.authorize-card h1{font-size:1.75rem;font-weight:600;letter-spacing:-.01em;margin:0 0 8px;color:#202124}
+.authorize-card .lede{color:#5f6368;margin:0 0 26px}
+.authorize-page .account-choice{background:#fff;border:1px solid #dadce0;border-radius:16px;
+  color:#202124;padding:14px 16px;margin:0 0 10px;box-shadow:none;
+  transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.authorize-page .account-choice:hover{background:#f8f7ff;border-color:#b7aef5;
+  box-shadow:0 1px 6px rgba(95,75,196,.12)}
+.authorize-page .account-choice:focus-visible{outline:3px solid rgba(111,95,224,.35);outline-offset:2px}
+.authorize-page .account-choice:disabled{cursor:wait;opacity:.65}
+.authorize-page .account-choice .muted{color:#5f6368}
+.authorize-page .account-chevron{margin-left:auto;color:#80868b;font-size:1.6rem;line-height:1;font-weight:300}
+.authorize-page .badge-founder{color:#7a5b00;background:#fef7e0;border-color:#f9d976}
+.authorize-page .error{color:#b3261e;margin:14px 0 0}
+.authorize-page .authorize-create{margin:22px 0 0}
+.authorize-page a{color:#5b4bc4}
+.authorize-state{text-align:center;padding:28px 0 20px}
+.authorize-state .lede{margin-bottom:0}
+.authorize-spinner{width:52px;height:52px;margin:0 auto 24px;border-radius:50%;
+  border:4px solid #e8e5ff;border-top-color:#6f5fe0;animation:authorize-spin .8s linear infinite}
+@keyframes authorize-spin{to{transform:rotate(360deg)}}
+.authorize-progress{height:4px;max-width:260px;margin:28px auto 0;overflow:hidden;
+  border-radius:999px;background:#e8eaed}
+.authorize-progress span{display:block;width:42%;height:100%;border-radius:inherit;
+  background:#6f5fe0;animation:authorize-progress 1.15s ease-in-out infinite}
+@keyframes authorize-progress{
+  0%{transform:translateX(-110%)}55%{transform:translateX(105%)}100%{transform:translateX(245%)}
+}
+.authorize-page .foot{border-top-color:#e8eaed;color:#5f6368;margin-top:28px}
+.authorize-page .toast{background:#202124;border-color:#202124;color:#fff}
+@media (prefers-reduced-motion:reduce){
+  .authorize-spinner{animation-duration:1.8s}
+  .authorize-progress span{animation:none;width:100%}
+}
+@media (max-width:560px){
+  .authorize-page .authorize-main{padding-top:24px}
+  .authorize-card{padding:30px 22px 26px;border-radius:20px}
+}
