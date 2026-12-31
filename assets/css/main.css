@@ -87,3 +87,8 @@ a.card-link:hover{border-color:var(--accent);text-decoration:none}
   border-radius:999px;padding:10px 20px;font-size:.92rem;box-shadow:0 10px 34px rgba(0,0,0,.7)}
 @media (max-width:560px){.brand-word{display:none}.main{padding:24px 14px 16px}}
 .badge-founder{display:inline-block;border:1px solid #d4af37;color:#ffd75e;background:rgba(212,175,55,.12);border-radius:999px;padding:3px 12px;font-size:.85rem;font-weight:700;letter-spacing:.02em}
+.recover{border-color:var(--accent-dim);border-left:3px solid var(--accent)}
+.recover-steps{margin:0;padding-left:1.3em;color:var(--muted);display:flex;flex-direction:column;gap:8px}
+.recover-steps strong{color:var(--text)}
+.note-export{border-left-color:var(--ok);margin-bottom:22px}
+.note-export .btn-row{margin-top:12px}

@@ -42,11 +42,23 @@ Local storage:
 - **Import account file** on the auth screen and in profile (asks before
   replacing an existing same-username account; requires login afterwards)
 - Delete account (type username + confirm; removes the stored account)
+- **Recovery box on the login screen** ("Account created on another
+  address?"): `http://` and `https://` localStorage are separate origins,
+  so an account created on HTTP is invisible on HTTPS until it syncs
+  through the registry or is moved by file. Forced HTTPS redirect has a
+  recovery bypass — `http://accounts.xtt.one/?stay=http` stays on the HTTP
+  origin so the account can be exported there and imported on HTTPS.
+  Sign-in errors distinguish registry-offline (can't check) from
+  registry-answered-but-doesn't-know-it (fresh host / other origin) from
+  wrong password; neither "not found" state claims the account is gone.
+  Registry election retries automatically (host leaves, network returns,
+  sign-in attempt). After signup, an export prompt stays until the account
+  file has been exported once.
 
 ## Files
 
 - `index.html` — auth + profile views in one page
-- `assets/css/main.css`, `assets/js/app.js` (`?v=5` cache-bust)
+- `assets/css/main.css`, `assets/js/app.js` (`?v=6` cache-bust)
 - `assets/img/xtt-logo-transparent.png` — canonical transparent logo
 - `404.html` — real 404
 - `CNAME` — `accounts.xtt.one`
@@ -64,7 +76,9 @@ Same pattern as docs / download / search:
    - **Type:** `CNAME` · **Name:** `accounts` · **Value:** `zlx-studios.github.io`
    - TTL default. No `https://`, no trailing slash, no trailing dot.
 5. Wait for DNS + certificate, then open `https://accounts.xtt.one/`.
-   (WebCrypto needs a secure context — HTTPS or localhost.)
+   (Certificate issued 2026-12-31; pages force HTTPS, with the
+   `?stay=http` recovery bypass above. Signup also works on HTTP via the
+   pure-JS PBKDF2 fallback.)
 
 One custom domain per Pages repo, so this needs its own repo.
 

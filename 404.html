@@ -2,16 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* Force HTTPS (Safari/WebCrypto/PeerJS need a secure context). */
+<script>/* Force HTTPS (cert issued). Recovery bypass: ?stay=http stays on the
+   HTTP origin so an account created there can be exported and imported
+   on HTTPS — localStorage is per-origin, http and https don't share it. */
 (function(){var h=location.hostname;
-if(location.protocol==="http:"&&h!=="localhost"&&h!=="127.0.0.1"&&h!=="[::1]"&&h!=="::1")
+if(location.protocol==="http:"&&h!=="localhost"&&h!=="127.0.0.1"&&h!=="[::1]"&&h!=="::1"
+  &&location.search.indexOf("stay=http")===-1)
 location.replace("https://"+location.host+location.pathname+location.search+location.hash);})();</script>
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>404 · XTT Account</title>
 <meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=5">
+<link rel="stylesheet" href="/assets/css/main.css?v=6">
 </head>
 <body>
 <header class="topbar">
