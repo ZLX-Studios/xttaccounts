@@ -23,12 +23,47 @@ function showError(id, msg) {
 }
 
 /* ---------- storage ---------- */
+const FOUNDER_EMAIL = "helloitsmilan_@xtt.one";
+const normEmail = (e) => String(e || "").trim().toLowerCase();
+const isFounder = (u) => Boolean(u) && normEmail(u.email) === FOUNDER_EMAIL;
+const roleOf = (u) => isFounder(u) ? "founder" : "member";
 function loadUsers() {
-  try { return JSON.parse(localStorage.getItem(USERS_KEY)) || {}; } catch (e) { return {}; }
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(USERS_KEY)) || {}; } catch (e) { return {}; }
+  /* Normalize legacy records: lowercase username keys + emails, derive role
+     (an existing account on the official XTT email becomes Founder). */
+  const users = {};
+  for (const [key, u] of Object.entries(raw)) {
+    if (!u || typeof u !== "object") continue;
+    const username = String(u.username || key).trim().toLowerCase();
+    users[username] = { ...u, username, email: normEmail(u.email), role: roleOf(u) };
+  }
+  return users;
+}
+/* Sign-in accepts username, "@username", or email — any case. Also looks in
+   the registry cache, not just local users: an account synced from the
+   registry exists even if this browser never saved it as a local user. */
+function findLocalAccount(identifier) {
+  const id = String(identifier || "").trim().toLowerCase();
+  if (!id) return null;
+  const asUser = id.startsWith("@") && !id.slice(1).includes("@") ? id.slice(1) : id;
+  const users = loadUsers();
+  if (users[asUser]) return { username: asUser, user: users[asUser] };
+  if (id.includes("@")) {
+    for (const [username, u] of Object.entries(users))
+      if (normEmail(u.email) === id) return { username, user: u };
+  }
+  if (typeof peer !== "undefined" && peer && peer.registry) {
+    const rec = Object.values(peer.registry).find((r) => r &&
+      (r.username === asUser || (id.includes("@") && normEmail(r.email) === id)));
+    if (rec) { cacheRecord(rec); return { username: rec.username, user: loadUsers()[rec.username] }; }
+  }
+  return null;
 }
 function saveUsers(users) { localStorage.setItem(USERS_KEY, JSON.stringify(users)); }
 function currentUsername() {
-  try { return (JSON.parse(localStorage.getItem(SESSION_KEY)) || {}).username || null; }
+  try { const u=(JSON.parse(localStorage.getItem(SESSION_KEY)) || {}).username;
+    return u ? String(u).trim().toLowerCase() : null; }
   catch (e) { return null; }
 }
 function setSession(username) {
@@ -52,15 +87,29 @@ function localRecords() {
 function cacheRecord(record) {
   if (!record) return;
   const users = loadUsers();
-  const { username, ...rest } = record;
-  users[username] = rest;
+  const username = String(record.username || "").trim().toLowerCase();
+  const { username: _drop, ...rest } = record;
+  users[username] = { ...rest, username, email: normEmail(rest.email), role: roleOf(rest) };
   saveUsers(users);
+}
+/* Pull everything the registry knows into local users so sign-in and the
+   profile work even when this browser only ever saw the sync cache. */
+function importRegistryCache() {
+  if (!peer || !peer.registry) return;
+  const users = loadUsers();
+  for (const rec of Object.values(peer.registry)) {
+    if (!rec || !rec.username) continue;
+    const cur = users[rec.username];
+    if (!cur || (rec.updatedAt || 0) >= (cur.updatedAt || 0) || roleOf(rec) !== roleOf(cur))
+      cacheRecord(rec);
+  }
 }
 async function startPeer() {
   if (typeof XttAccountsPeer === "undefined") { registryStatus("offline"); return; }
   peer = new XttAccountsPeer({ onStatus: registryStatus, seedRecords: localRecords,
-    onRecords: () => render() });
+    onRecords: () => { importRegistryCache(); render(); } });
   await peer.start();
+  importRegistryCache();
   /* Push stored accounts up so the registry has them for future sign-ins. */
   if (peer.online) {
     const mine = localRecords();
@@ -143,12 +192,16 @@ function render() {
   $("#authView").hidden = loggedIn;
   $("#profileView").hidden = !loggedIn;
   $("#topRight").innerHTML = loggedIn
-    ? '<span class="pill">@' + username + '</span><a class="pill" href="https://xtt.one/">xtt.one ↗</a>'
+    ? (isFounder(user) ? '<span class="pill badge-founder">★ Founder</span>' : "") +
+      '<span class="pill">@' + username + '</span><a class="pill" href="https://xtt.one/">xtt.one ↗</a>'
     : '<a class="pill" href="https://xtt.one/">xtt.one ↗</a>';
   if (!loggedIn) return;
   $("#avatar").textContent = initials(user.display, username);
   $("#avatar").style.background = user.color || "#9b8cff";
   $("#profileDisplay").textContent = user.display;
+  const badge = $("#profileBadge");
+  if (badge) { badge.hidden = !isFounder(user);
+    badge.textContent = isFounder(user) ? "★ Founder of XTT" : ""; }
   $("#profileHandle").textContent = "@" + username + (user.email ? " · " + user.email : "");
   $("#profileBio").textContent = user.bio || "";
   $("#profileBio").hidden = !user.bio;
@@ -182,7 +235,7 @@ $("#signupForm").addEventListener("submit", async (e) => {
   showError("signupError", "");
   const display = $("#suDisplay").value.trim();
   const username = normUser($("#suUser").value);
-  const email = $("#suEmail").value.trim();
+  const email = normEmail($("#suEmail").value);
   const pass = $("#suPass").value;
   if (!/^[a-z0-9_.\-]{3,32}$/.test(username))
     return showError("signupError", "Username must be 3–32 characters: letters, numbers, _ . -");
@@ -190,7 +243,7 @@ $("#signupForm").addEventListener("submit", async (e) => {
   if (pass !== $("#suPass2").value) return showError("signupError", "Passwords don't match.");
   const salt = newSalt();
   const record = {
-    username, display, email, bio: "", color: "#9b8cff",
+    username, display, email, role: roleOf({ email }), bio: "", color: "#9b8cff",
     created: new Date().toISOString(), updatedAt: Date.now(),
     salt, hash: await hashPassword(pass, salt),
   };
@@ -212,33 +265,37 @@ $("#signupForm").addEventListener("submit", async (e) => {
   setSession(username);
   e.target.reset();
   render();
-  toast("Welcome to XTT, " + display + " ✓ Export a backup below.");
+  toast(isFounder(record) ? "Welcome, Founder ★ Export a backup below."
+    : "Welcome to XTT, " + display + " ✓ Export a backup below.");
 });
 
 /* ---------- login / logout ---------- */
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("loginError", "");
-  const username = normUser($("#loginUser").value);
+  const identifier = $("#loginUser").value.trim().toLowerCase();
   const pass = $("#loginPass").value;
   await peerReady;
-  let user = null;
+  importRegistryCache();
+  let username = null, user = null;
   if (peer && peer.online) {
-    const saltReply = await peer.request({ type: "get-salt", username }).catch(() => null);
+    const saltReply = await peer.request({ type: "get-salt", identifier }).catch(() => null);
     if (saltReply && saltReply.ok) {
+      username = saltReply.username;
       const hash = await hashPassword(pass, saltReply.salt);
-      const reply = await peer.request({ type: "login", username, hash }).catch(() => null);
-      if (reply && reply.ok) { cacheRecord(reply.record); user = loadUsers()[username]; }
+      const reply = await peer.request({ type: "login", identifier, username, hash }).catch(() => null);
+      if (reply && reply.ok) { cacheRecord(reply.record); username = reply.record.username; user = loadUsers()[username]; }
       else if (reply && reply.error === "wrong-password")
         return showError("loginError", "Wrong password.");
     }
   }
   if (!user) {
-    user = loadUsers()[username];
-    if (!user)
+    const found = findLocalAccount(identifier);
+    if (!found)
       return showError("loginError", peer && peer.online
-        ? "No XTT account with that username. Sign up free."
+        ? "No XTT account with that username or email. Sign up free."
         : "Registry is syncing and no stored account was found here. Try again shortly, sign up, or import your account file.");
+    username = found.username; user = found.user;
     if (!(await verify(user, pass)))
       return showError("loginError", "Wrong password.");
     /* Stored account + registry online: publish it for sign-ins on other devices. */
@@ -248,7 +305,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
   setSession(username);
   e.target.reset();
   render();
-  toast("Welcome back, " + user.display + " ✓");
+  toast(isFounder(user) ? "Welcome back, Founder ★" : "Welcome back, " + user.display + " ✓");
 });
 $("#logoutBtn").addEventListener("click", () => {
   setSession(null); render(); toast("Logged out");
@@ -265,10 +322,11 @@ $("#editForm").addEventListener("submit", async (e) => {
   if (!display) return showError("editError", "Display name can't be empty.");
   Object.assign(users[username], {
     display,
-    email: $("#editEmail").value.trim(),
+    email: normEmail($("#editEmail").value),
     bio: $("#editBio").value.trim(),
     color: $("#editColor").value,
   });
+  users[username].role = roleOf(users[username]);
   users[username].updatedAt = Date.now();
   saveUsers(users);
   render();

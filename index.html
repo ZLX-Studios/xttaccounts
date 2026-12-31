@@ -12,7 +12,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 <meta name="description" content="accounts.xtt.one — your free XTT Account. XTT stores your account information so you can sign in again later.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=4">
+<link rel="stylesheet" href="/assets/css/main.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -46,7 +46,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
     </div>
 
     <form class="card form" id="loginForm" autocomplete="on">
-      <label>Username<input id="loginUser" autocomplete="username" required maxlength="32" placeholder="your-username"></label>
+      <label>Username or email<input id="loginUser" autocomplete="username" required maxlength="120" placeholder="your-username or you@example.com"></label>
       <label>Password<input id="loginPass" type="password" autocomplete="current-password" required placeholder="••••••••"></label>
       <p class="error" id="loginError" role="alert" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">Log in</button>
@@ -80,6 +80,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
       <div class="avatar" id="avatar" aria-hidden="true">?</div>
       <div class="profile-meta">
         <h1 id="profileDisplay">—</h1>
+        <p class="badge-founder" id="profileBadge" hidden></p>
         <p class="muted" id="profileHandle">@—</p>
         <p id="profileBio"></p>
         <p class="muted small" id="profileSince"></p>
@@ -144,7 +145,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=4"></script>
-<script src="/assets/js/app.js?v=4"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=5"></script>
+<script src="/assets/js/app.js?v=5"></script>
 </body>
 </html>
