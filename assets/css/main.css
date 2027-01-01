@@ -185,3 +185,10 @@ a.card-link:hover{border-color:var(--accent);text-decoration:none}
 .auth-status{font-size:.8rem;margin:16px 0 0}
 .auth-foot{justify-content:center;border-top:0;margin-top:36px;color:#80868b;font-size:.82rem}
 @media (max-width:560px){.auth-page .main{padding-top:28px}}
+
+/* Google sign-in */
+.btn-google{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;padding:13px 18px;font-size:1rem;font-weight:600;cursor:pointer}
+.google-g{font-weight:700;font-size:1.15rem;line-height:1;color:#4285f4}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0 2px;color:#80868b;font-size:.85rem}
+.auth-divider::before,.auth-divider::after{content:"";flex:1;border-top:1px solid #e8eaed}
+.avatar{background-size:cover;background-position:center}

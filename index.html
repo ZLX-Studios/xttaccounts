@@ -16,7 +16,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=13">
+<link rel="stylesheet" href="/assets/css/main.css?v=14">
 </head>
 <body class="authorize-page auth-page">
 
@@ -28,6 +28,10 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
     <img class="auth-logo" src="/assets/img/xtt-logo-transparent.png" alt="XTT">
     <h1>XTT Account</h1>
     <p class="lede">One free account for everything XTT.</p>
+
+    <button class="btn btn-block btn-google" id="googleSignIn" type="button"><span class="google-g" aria-hidden="true">G</span><span>Sign in with Google</span></button>
+    <p class="error" id="googleError" role="alert" hidden></p>
+    <div class="auth-divider" aria-hidden="true"><span>or</span></div>
 
     <div class="tabs" role="tablist" aria-label="Log in or sign up">
       <button class="tab active" id="tabLogin" role="tab" aria-selected="true" type="button">Log in</button>
@@ -151,7 +155,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=13"></script>
-<script src="/assets/js/app.js?v=13"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=14"></script>
+<script src="/assets/js/app.js?v=14"></script>
 </body>
 </html>

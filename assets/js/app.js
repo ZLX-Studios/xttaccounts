@@ -271,8 +271,9 @@ function render() {
   if (!loggedIn) return;
   const banner = $("#exportBanner");
   if (banner) banner.hidden = !(justSignedUp || !hasExported(username));
-  $("#avatar").textContent = initials(user.display, username);
+  $("#avatar").textContent = user.picture ? "" : initials(user.display, username);
   $("#avatar").style.background = user.color || "#9b8cff";
+  $("#avatar").style.backgroundImage = user.picture ? "url(" + JSON.stringify(user.picture) + ")" : "";
   $("#profileDisplay").textContent = user.display;
   const badge = $("#profileBadge");
   if (badge) { badge.hidden = !isFounder(user);
@@ -538,10 +539,221 @@ $("#deleteBtn").addEventListener("click", () => {
   toast("Account deleted");
 });
 
+
+/* ---------- Sign in with Google ----------
+   OpenID Connect implicit id_token flow (no backend, no client secret —
+   the client ID is public). Google redirects back to accounts.xtt.one/
+   with the id_token in the URL fragment; we clear it from the address
+   bar immediately, verify the RS256 signature against Google's JWKS,
+   check iss/aud/exp/nonce/state, then create or link the XTT Account
+   (username derived from the email) and set the normal xtt_session
+   cookie, so every XTT subdomain (Paper Clash included) just works.
+   Google Cloud must list redirect URI https://accounts.xtt.one/ and
+   JavaScript origin https://accounts.xtt.one for this client. */
+const GOOGLE_CLIENT_ID = "35711238290-slekpkt4i8bfol4offfovsndt77uud9v.apps.googleusercontent.com";
+const GOOGLE_NONCE_KEY = "xttaccounts.googleNonce.v1";
+const GOOGLE_STATE_KEY = "xttaccounts.googleState.v1";
+const GOOGLE_RETURN_KEY = "xttaccounts.googleReturn.v1";
+function googleRandomToken() {
+  return Array.from(xttRandomBytes(24), (b) => "0123456789abcdefghijklmnopqrstuvwxyz"[b % 36]).join("");
+}
+function startGoogleSignIn(returnTo) {
+  showError("googleError", "");
+  const nonce = googleRandomToken(), state = googleRandomToken();
+  try {
+    sessionStorage.setItem(GOOGLE_NONCE_KEY, nonce);
+    sessionStorage.setItem(GOOGLE_STATE_KEY, state);
+    if (returnTo) sessionStorage.setItem(GOOGLE_RETURN_KEY, returnTo);
+    else sessionStorage.removeItem(GOOGLE_RETURN_KEY);
+  } catch (e) {}
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: location.origin + "/",
+    response_type: "id_token",
+    scope: "openid email profile",
+    nonce, state,
+    prompt: "select_account",
+  });
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + params.toString());
+}
+$("#googleSignIn").addEventListener("click", () => startGoogleSignIn(""));
+function b64UrlToBytes(s) {
+  const b64 = String(s).replace(/-/g, "+").replace(/_/g, "/");
+  const padded = b64 + "=".repeat((4 - b64.length % 4) % 4);
+  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+}
+function b64UrlToJson(s) {
+  return JSON.parse(decodeURIComponent(escape(atob(
+    String(s).replace(/-/g, "+").replace(/_/g, "/")))));
+}
+async function verifyGoogleIdToken(token, expectedNonce) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) throw new Error("malformed Google token");
+  const header = b64UrlToJson(parts[0]);
+  const claims = b64UrlToJson(parts[1]);
+  if (header.alg !== "RS256" || !header.kid) throw new Error("unexpected Google token header");
+  if (!window.crypto || !crypto.subtle)
+    throw new Error("Google sign-in needs the HTTPS address");
+  const certs = await (await fetch("https://www.googleapis.com/oauth2/v3/certs")).json();
+  const jwk = (certs.keys || []).find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error("Google signing key not found");
+  const key = await crypto.subtle.importKey("jwk",
+    { kty: jwk.kty, n: jwk.n, e: jwk.e },
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key,
+    b64UrlToBytes(parts[2]), enc.encode(parts[0] + "." + parts[1]));
+  if (!ok) throw new Error("Google token signature check failed");
+  const now = Math.floor(Date.now() / 1000);
+  if (claims.iss !== "https://accounts.google.com" && claims.iss !== "accounts.google.com")
+    throw new Error("unexpected Google token issuer");
+  if (claims.aud !== GOOGLE_CLIENT_ID) throw new Error("Google token was not issued for XTT");
+  if (!claims.exp || claims.exp <= now) throw new Error("Google sign-in expired — try again");
+  if (claims.iat && claims.iat > now + 300) throw new Error("Google token clock check failed");
+  if (!expectedNonce || claims.nonce !== expectedNonce)
+    throw new Error("Google sign-in nonce mismatch — try again");
+  if (!claims.sub || !claims.email) throw new Error("Google did not share an email address");
+  if (claims.email_verified !== true && claims.email_verified !== "true")
+    throw new Error("That Google email is not verified");
+  return claims;
+}
+/* Username from the email local part: "milan.games+xtt@gmail.com" ->
+   "milan.games". Collisions with a different account get a short
+   deterministic suffix from the Google subject id. */
+function googleUsername(email, sub, users) {
+  let base = normEmail(email).split("@")[0].split("+")[0]
+    .replace(/[^a-z0-9_.\-]/g, ".").replace(/\.{2,}/g, ".")
+    .replace(/^[._\-]+|[._\-]+$/g, "").slice(0, 32).replace(/[._\-]+$/, "");
+  if (base.length < 3) base = (base + "_xtt").slice(0, 32);
+  const takenByOther = (u) => users[u] && normEmail(users[u].email) !== normEmail(email)
+    && users[u].googleSub !== sub;
+  if (!takenByOther(base)) return base;
+  let h = 0;
+  for (const ch of String(sub)) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
+  for (let i = 0; ; i++) {
+    const suffix = "-" + (h + i).toString(36).slice(-4);
+    const candidate = base.slice(0, 32 - suffix.length).replace(/[._\-]+$/, "") + suffix;
+    if (!takenByOther(candidate)) return candidate;
+  }
+}
+async function signInWithGoogleClaims(claims) {
+  const email = normEmail(claims.email);
+  const display = String(claims.name || email.split("@")[0]).slice(0, 48);
+  const picture = /^https:\/\//.test(claims.picture || "") ? String(claims.picture).slice(0, 300) : "";
+  /* Give the registry a brief chance to sync so an existing account on
+     this email (password or Google) is linked instead of duplicated. */
+  await Promise.race([peerReady, new Promise((r) => setTimeout(r, 4000))]);
+  importRegistryCache();
+  let found = findLocalAccount(email);
+  if (!found) {
+    const bySub = Object.values(loadUsers()).find((u) => u.googleSub === claims.sub);
+    if (bySub) found = { username: bySub.username, user: bySub };
+  }
+  if (found) {
+    const users = loadUsers();
+    const u = users[found.username];
+    const wasGoogle = u.provider === "google";
+    u.email = email;
+    u.provider = "google";
+    u.googleSub = claims.sub;
+    if (picture) u.picture = picture;
+    if (!u.display || wasGoogle) u.display = display;
+    u.role = roleOf(u);
+    u.updatedAt = Date.now();
+    saveUsers(users);
+    setSession(found.username);
+    if (peer && peer.online && u.hash)
+      peer.request({ type: "update-profile", username: found.username, proof: u.hash,
+        patch: { display: u.display, email: u.email, bio: u.bio || "",
+          color: u.color || "#9b8cff", xuid: xuidOf(u) } }).catch(() => {});
+    return found.username;
+  }
+  const username = googleUsername(email, claims.sub, loadUsers());
+  /* Random unknown password: the record stays valid for registry sync,
+     but sign-in is via Google. XUID is derived from the Google subject
+     so it is the same on every device. */
+  const salt = newSalt();
+  const record = {
+    username,
+    xuid: typeof xttDeriveXuid !== "undefined"
+      ? xttDeriveXuid({ username, created: "google:" + claims.sub, salt: claims.sub })
+      : newXuid(),
+    display, email, role: roleOf({ email }), bio: "", color: "#9b8cff",
+    created: new Date().toISOString(), updatedAt: Date.now(),
+    salt, hash: await hashPassword(toB64(xttRandomBytes(32)), salt),
+    provider: "google", googleSub: claims.sub, picture,
+  };
+  cacheRecord(record);
+  if (peer && peer.online) {
+    const reply = await peer.request({ type: "register", record }).catch(() => null);
+    if (reply && reply.ok && reply.record) cacheRecord({ ...reply.record,
+      provider: "google", googleSub: claims.sub, picture });
+    else if (reply && !reply.ok &&
+        (reply.error === "username-taken" || reply.error === "email-taken")) {
+      /* Registered elsewhere first: pull it and sign into that account —
+         Google just verified ownership of the email. */
+      const pulled = await peer.request({ type: "sync-pull" }).catch(() => null);
+      if (pulled && pulled.records) {
+        xttMergeRecords(peer.registry, pulled.records);
+        peer.saveCache(); importRegistryCache();
+        const existing = findLocalAccount(email);
+        if (existing) {
+          const users = loadUsers();
+          users[existing.username].provider = "google";
+          users[existing.username].googleSub = claims.sub;
+          if (picture) users[existing.username].picture = picture;
+          saveUsers(users);
+          setSession(existing.username);
+          return existing.username;
+        }
+      }
+    }
+  }
+  setSession(username);
+  markExported(username); /* recoverable via Google; no export nag */
+  return username;
+}
+async function handleGoogleRedirect() {
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if (!hash.has("id_token") && !hash.has("error")) return false;
+  /* Strip the token from the address bar/history before anything async. */
+  history.replaceState(null, "", location.pathname + location.search);
+  let expectedNonce = "", expectedState = "", returnTo = "";
+  try {
+    expectedNonce = sessionStorage.getItem(GOOGLE_NONCE_KEY) || "";
+    expectedState = sessionStorage.getItem(GOOGLE_STATE_KEY) || "";
+    returnTo = sessionStorage.getItem(GOOGLE_RETURN_KEY) || "";
+    sessionStorage.removeItem(GOOGLE_NONCE_KEY);
+    sessionStorage.removeItem(GOOGLE_STATE_KEY);
+    sessionStorage.removeItem(GOOGLE_RETURN_KEY);
+  } catch (e) {}
+  try {
+    if (hash.has("error")) throw new Error("Google sign-in was cancelled or denied");
+    if (!expectedState || hash.get("state") !== expectedState)
+      throw new Error("Google sign-in state mismatch — try again");
+    const claims = await verifyGoogleIdToken(hash.get("id_token"), expectedNonce);
+    const username = await signInWithGoogleClaims(claims);
+    render(); updateAuthorizeLink();
+    const u = loadUsers()[username];
+    toast(isFounder(u) ? "Welcome, Founder ★" : "Welcome, " + (u.display || username) + " ✓");
+    /* Opened as a popup (e.g. Paper Clash): the opener watches the
+       xtt_session cookie and closes us; close ourselves as a backup. */
+    if (returnTo === "popup" || window.opener)
+      setTimeout(() => { try { window.close(); } catch (e) {} }, 700);
+  } catch (err) {
+    showTab("login");
+    showError("googleError", err.message || "Google sign-in failed");
+    toast(err.message || "Google sign-in failed");
+  }
+  return true;
+}
+
 /* ---------- init ---------- */
 restoreSessionFromCookie();
 render();updateAuthorizeLink();
-(function(){const q=new URLSearchParams(location.search);
+(async function(){const q=new URLSearchParams(location.search);
+  if(await handleGoogleRedirect())return;
+  if(q.get("provider")==="google"&&!currentUsername()){
+    startGoogleSignIn(q.get("return")==="popup"?"popup":"");return;}
   if(q.get("signup")==="1"&&!currentUsername())showTab("signup");
   const msg=q.get("msg");if(msg&&!currentUsername()){showError("signupError",msg);toast(msg)}
   if(q.has("signup")||q.has("msg"))history.replaceState(null,"",location.pathname+location.hash);

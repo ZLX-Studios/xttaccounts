@@ -117,3 +117,25 @@ developer.xtt.one logs in from the cookie alone with no PeerJS registry
 sync; Accounts itself restores the session from it if localStorage was
 cleared. Logout/delete clear it. `proof` is an integrity check, not
 server-verified auth (no server secret exists yet).
+
+## Update: Sign in with Google
+
+- "Sign in with Google" on the auth card (and `?provider=google`, used by
+  Paper Clash's popup with `&return=popup`) runs the OpenID Connect
+  implicit `id_token` flow for client
+  `35711238290-slekpkt4i8bfol4offfovsndt77uud9v.apps.googleusercontent.com`
+  (public ID, no secret in the static site). Google redirects back to
+  `https://accounts.xtt.one/`; the token is stripped from the URL,
+  RS256-verified against Google's JWKS, and iss/aud/exp/nonce/state are
+  checked before anything is trusted.
+- Verified email links to the existing XTT Account on that email, or
+  creates one with the username derived from the email local part
+  (collisions get a short suffix), Google display name/picture, a random
+  unknown password hash (record stays registry-valid; sign-in is via
+  Google) and a stable XUID derived from the Google subject.
+- Sets the normal `xtt_session` cookie (`Domain=.xtt.one`), so Paper
+  Clash / Developer / every subdomain see the sign-in immediately.
+- Google Cloud console requirements for this client: authorized
+  redirect URI `https://accounts.xtt.one/` and authorized JavaScript
+  origin `https://accounts.xtt.one`.
+- Cache `?v=14`.
