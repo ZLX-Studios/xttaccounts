@@ -192,3 +192,44 @@ a.card-link:hover{border-color:var(--accent);text-decoration:none}
 .auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0 2px;color:#80868b;font-size:.85rem}
 .auth-divider::before,.auth-divider::after{content:"";flex:1;border-top:1px solid #e8eaed}
 .avatar{background-size:cover;background-position:center}
+
+/* My Account: modern (sign-in/register above stay super minimal).
+   Logged-in only — body.account-page is toggled by app.js render(). */
+body.account-page{background:#0a0a0c;color:#f5f5f5}
+.account-page .main{max-width:960px;padding-top:36px}
+.profile-hero{background:linear-gradient(135deg,#191919 0%,#241d4d 58%,#6f5fe0 130%);
+  border:1px solid #2e2a4a;border-radius:28px;padding:34px 34px 28px;margin-bottom:30px;
+  box-shadow:0 24px 60px rgba(0,0,0,.45);color:#fff}
+.profile-hero .profile-head{align-items:center;margin:0}
+.avatar-wrap{position:relative;flex:none}
+.profile-hero .avatar{width:118px;height:118px;font-size:2.6rem;border:4px solid rgba(255,255,255,.85);
+  box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.avatar-upload{position:absolute;right:-2px;bottom:-2px;width:38px;height:38px;border-radius:50%;
+  background:#fff;color:#191919;display:grid;place-items:center;font-size:1rem;cursor:pointer;
+  border:2px solid #191919;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.avatar-upload:hover{background:#e8e5ff}
+.profile-hero h1{font-size:2.4rem;color:#fff;margin:0}
+.profile-hero .muted{color:#cfc9f5}
+.profile-hero #profileBio{color:#fff;max-width:52ch}
+.hero-actions{display:flex;flex-direction:column;gap:9px;align-items:stretch}
+.hero-actions .btn{text-align:center;cursor:pointer}
+.account-page h2{font-size:1.3rem;margin:34px 0 14px;letter-spacing:-.01em}
+.account-page .cards{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.account-page .card{background:#15151a;border:1px solid #26262e;border-radius:20px;padding:22px;
+  box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.account-page .card-link{transition:transform .16s ease,border-color .16s ease}
+.account-page .card-link:hover{transform:translateY(-3px);border-color:#6f5fe0}
+.account-page .card-link strong{font-size:1.05rem;letter-spacing:.04em}
+.account-page .form{max-width:none}
+.account-page label{color:#a8a8b3}
+.account-page input,.account-page textarea{background:#0d0d10;color:#f5f5f5;border-color:#2c2c35}
+.account-page .btn{background:#1d1d24;border-color:#33333e;color:#f5f5f5}
+.account-page .btn-primary{background:#6f5fe0;border-color:#6f5fe0;color:#fff}
+.account-page .btn-primary:hover{background:#9b8cff;color:#000}
+.account-page .btn-danger{color:#f87171;border-color:#5b2323;background:#1d1d24}
+.account-page .danger{border-color:#3a1d1d}
+.account-page .note{background:#191919;border-color:#333;color:#f5f5f5}
+.account-page .note p{color:#a8a8b3}
+.account-page .foot{color:#777;border-top-color:#26262e}
+@media(max-width:640px){.profile-hero{padding:26px 20px}.hero-actions{flex-direction:row;flex-wrap:wrap}
+  .profile-hero .avatar{width:96px;height:96px}.profile-hero h1{font-size:1.9rem}}

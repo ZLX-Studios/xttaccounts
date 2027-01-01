@@ -101,6 +101,9 @@ function xttSanitizeRecord(r) {
     color: /^#[0-9a-fA-F]{6}$/.test(r.color || "") ? r.color : "#9b8cff",
     created: s(r.created, 40) || new Date().toISOString(),
     updatedAt: Number(r.updatedAt) || Date.now(),
+    picture: (/^https:\/\/[^\s"']{1,300}$/.test(r.picture||"") ||
+      /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]{1,80000}$/.test(r.picture||""))
+      ? r.picture : "",
     salt: s(r.salt, 64),
     hash: s(r.hash, 128),
     developer: r.developer && typeof r.developer === "object" ? {

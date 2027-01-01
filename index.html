@@ -16,7 +16,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=14">
+<link rel="stylesheet" href="/assets/css/main.css?v=15">
 </head>
 <body class="authorize-page auth-page">
 
@@ -89,8 +89,12 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
         <button class="btn" id="exportLaterBtn" type="button">Later</button>
       </div>
     </div>
-    <div class="profile-head">
-      <div class="avatar" id="avatar" aria-hidden="true">?</div>
+    <div class="profile-hero">
+     <div class="profile-head">
+      <div class="avatar-wrap">
+        <div class="avatar" id="avatar" aria-hidden="true">?</div>
+        <label class="avatar-upload" title="Upload profile picture">✎<input id="pfpFile" type="file" accept="image/*" hidden></label>
+      </div>
       <div class="profile-meta">
         <h1 id="profileDisplay">—</h1>
         <p class="badge-founder" id="profileBadge" hidden></p>
@@ -98,7 +102,13 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
         <p id="profileBio"></p>
         <p class="muted small" id="profileSince"></p>
       </div>
-      <button class="btn" id="logoutBtn" type="button">Log out</button>
+      <div class="hero-actions">
+        <label class="btn btn-primary" for="pfpFile">Change picture</label>
+        <button class="btn" id="pfpRemove" type="button" hidden>Remove picture</button>
+        <button class="btn" id="logoutBtn" type="button">Log out</button>
+      </div>
+     </div>
+     <p class="error" id="pfpError" role="alert" hidden></p>
     </div>
 
     <h2>Your XTT</h2>
@@ -155,7 +165,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=14"></script>
-<script src="/assets/js/app.js?v=14"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=15"></script>
+<script src="/assets/js/app.js?v=15"></script>
 </body>
 </html>

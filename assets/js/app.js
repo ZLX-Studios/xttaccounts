@@ -265,6 +265,8 @@ function render() {
   const loggedIn = Boolean(user);
   $("#authView").hidden = loggedIn;
   $("#profileView").hidden = !loggedIn;
+  document.body.classList.toggle("account-page", loggedIn);
+  document.body.classList.toggle("auth-page", !loggedIn);
   const httpNotice = $("#httpNotice");
   if (httpNotice) httpNotice.hidden =
     !(location.protocol === "http:" && location.hostname !== "localhost");
@@ -290,6 +292,7 @@ function render() {
   $("#editBio").value = user.bio || "";
   $("#editColor").value = user.color || "#9b8cff";
   $("#deleteConfirm").value = "";
+  const rm=$("#pfpRemove"); if(rm) rm.hidden=!user.picture;
 }
 
 /* ---------- tabs ---------- */
@@ -418,12 +421,50 @@ $("#editForm").addEventListener("submit", async (e) => {
   if (peer && peer.online) {
     const u = users[username];
     peer.request({ type: "update-profile", username, proof: u.hash,
-      patch: { display: u.display, email: u.email, bio: u.bio, color: u.color, xuid: xuidOf(u) } })
+      patch: { display: u.display, email: u.email, bio: u.bio, color: u.color, picture: u.picture||"", xuid: xuidOf(u) } })
       .then((r) => { if (r && r.ok) cacheRecord(r.record); })
       .catch(() => {});
   }
   toast("Profile saved ✓");
 });
+
+/* ---------- profile picture upload ----------
+   Resized to a 256x256 square JPEG data URL (~tens of KB) so it can
+   live in the local record and sync through the registry profile.
+   Remove clears it back to initials / avatar color. */
+async function savePicture(dataUrl){
+  const username=currentUsername(), users=loadUsers(), u=users[username];
+  if(!u) return;
+  u.picture=dataUrl; u.updatedAt=Date.now(); saveUsers(users);
+  if(typeof xttWriteSessionCookie!=="undefined") xttWriteSessionCookie(u);
+  render();
+  if(peer&&peer.online&&u.hash)
+    peer.request({type:"update-profile",username,proof:u.hash,
+      patch:{display:u.display,email:u.email,bio:u.bio||"",color:u.color||"#9b8cff",
+        picture:dataUrl,xuid:xuidOf(u)}})
+      .then(r=>{if(r&&r.ok)cacheRecord({...r.record,picture:dataUrl});}).catch(()=>{});
+  toast(dataUrl?"Profile picture updated ✓":"Profile picture removed");
+}
+$("#pfpFile").addEventListener("change",async(e)=>{
+  const file=e.target.files[0]; e.target.value="";
+  showError("pfpError","");
+  if(!file) return;
+  if(!/^image\//.test(file.type)) return showError("pfpError","Choose an image file.");
+  if(file.size>12*1024*1024) return showError("pfpError","That image is too large (12 MB max).");
+  try{
+    const bmp=await createImageBitmap(file).catch(async()=>{
+      const img=new Image(); img.src=URL.createObjectURL(file);
+      await img.decode(); return img;});
+    const side=Math.min(bmp.width,bmp.height), c=document.createElement("canvas");
+    c.width=c.height=256;
+    c.getContext("2d").drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,256,256);
+    let url=c.toDataURL("image/jpeg",0.85);
+    if(url.length>78000) url=c.toDataURL("image/jpeg",0.6);
+    if(url.length>80000) throw new Error("could not shrink that image enough");
+    await savePicture(url);
+  }catch(err){ showError("pfpError","Upload failed: "+err.message); }
+});
+$("#pfpRemove").addEventListener("click",()=>savePicture(""));
 
 /* ---------- change password ---------- */
 $("#passForm").addEventListener("submit", async (e) => {
@@ -655,7 +696,7 @@ async function signInWithGoogleClaims(claims) {
     u.email = email;
     u.provider = "google";
     u.googleSub = claims.sub;
-    if (picture) u.picture = picture;
+    if (picture && !/^data:/.test(u.picture||"")) u.picture = picture; /* keep uploaded pfp */
     if (!u.display || wasGoogle) u.display = display;
     u.role = roleOf(u);
     u.updatedAt = Date.now();
@@ -664,7 +705,7 @@ async function signInWithGoogleClaims(claims) {
     if (peer && peer.online && u.hash)
       peer.request({ type: "update-profile", username: found.username, proof: u.hash,
         patch: { display: u.display, email: u.email, bio: u.bio || "",
-          color: u.color || "#9b8cff", xuid: xuidOf(u) } }).catch(() => {});
+          color: u.color || "#9b8cff", picture: u.picture||"", xuid: xuidOf(u) } }).catch(() => {});
     return found.username;
   }
   const username = googleUsername(email, claims.sub, loadUsers());
