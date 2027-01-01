@@ -656,7 +656,7 @@ $("#infoEmailRow").addEventListener("click", () => {
 function scrollToPanel(id) {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior:"smooth", block:"start" });
-  document.querySelectorAll(".side-item[data-scroll]").forEach((b) =>
+  document.querySelectorAll(".side-item[data-scroll], .acct-bottomnav [data-scroll]").forEach((b) =>
     b.classList.toggle("active", b.dataset.scroll === id));
   $("#sidebar").classList.remove("open");
   $("#sidebarScrim").hidden = true;
