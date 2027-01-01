@@ -97,13 +97,25 @@ function xttSanitizeRecord(r) {
     display: s(r.display, 48) || username,
     email: xttNormEmail(s(r.email, 120)),
     role: xttRoleForEmail(r.email),
-    bio: s(r.bio, 280),
+    bio: s(r.bio, 160),
     color: /^#[0-9a-fA-F]{6}$/.test(r.color || "") ? r.color : "#9b8cff",
     created: s(r.created, 40) || new Date().toISOString(),
     updatedAt: Number(r.updatedAt) || Date.now(),
     picture: (/^https:\/\/[^\s"']{1,300}$/.test(r.picture||"") ||
       /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]{1,80000}$/.test(r.picture||""))
       ? r.picture : "",
+    banner: /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]{1,150000}$/.test(r.banner||"")
+      ? r.banner : "",
+    website: /^https?:\/\/[^\s"']{1,200}$/.test(r.website||"") ? r.website : "",
+    prefs: r.prefs && typeof r.prefs === "object" ? {
+      language: ["en","ro","hu","it"].includes(r.prefs.language) ? r.prefs.language : "en",
+      theme: ["System","Dark","Light"].includes(r.prefs.theme) ? r.prefs.theme : "System",
+      accent: ["Blue","Violet","Pink","Green","Orange"].includes(r.prefs.accent)
+        ? r.prefs.accent : "Blue",
+    } : { language:"en", theme:"System", accent:"Blue" },
+    toneId: /^[A-Z]{3}-[A-Z0-9]{6}$/.test(r.toneId||"") ? r.toneId : "",
+    passwordChangedAt: s(r.passwordChangedAt, 40),
+    notifications: r.notifications !== false,
     salt: s(r.salt, 64),
     hash: s(r.hash, 128),
     developer: r.developer && typeof r.developer === "object" ? {

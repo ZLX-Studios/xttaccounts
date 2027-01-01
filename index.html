@@ -16,7 +16,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=15">
+<link rel="stylesheet" href="/assets/css/main.css?v=16">
 </head>
 <body class="authorize-page auth-page">
 
@@ -77,87 +77,260 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
     then import it on the HTTPS address.</p>
   </div>
 
-  <!-- PROFILE VIEW -->
+  <!-- PROFILE VIEW — My Account, per mockup (dark navy/violet).
+       Sign-in/register above stay super minimal white. -->
   <section id="profileView" hidden>
-    <div class="note note-export" id="exportBanner" hidden>
-      <strong>Export your account file now.</strong>
-      <p>It's the backup that moves your account between the HTTP and HTTPS
-      addresses, browsers and devices. Without it, an account created while
-      the registry was offline can be stranded where it was created.</p>
-      <div class="btn-row">
-        <button class="btn btn-primary" id="exportNowBtn" type="button">Export account file</button>
-        <button class="btn" id="exportLaterBtn" type="button">Later</button>
-      </div>
-    </div>
-    <div class="profile-hero">
-     <div class="profile-head">
-      <div class="avatar-wrap">
-        <div class="avatar" id="avatar" aria-hidden="true">?</div>
-        <label class="avatar-upload" title="Upload profile picture">✎<input id="pfpFile" type="file" accept="image/*" hidden></label>
-      </div>
-      <div class="profile-meta">
-        <h1 id="profileDisplay">—</h1>
-        <p class="badge-founder" id="profileBadge" hidden></p>
-        <p class="muted" id="profileHandle">@—</p>
-        <p id="profileBio"></p>
-        <p class="muted small" id="profileSince"></p>
-      </div>
-      <div class="hero-actions">
-        <label class="btn btn-primary" for="pfpFile">Change picture</label>
-        <button class="btn" id="pfpRemove" type="button" hidden>Remove picture</button>
-        <button class="btn" id="logoutBtn" type="button">Log out</button>
-      </div>
+   <header class="acct-topbar">
+     <button class="acct-icon-btn acct-burger" id="menuBtn" type="button" aria-label="Menu">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+     </button>
+     <a class="acct-logo" href="https://xtt.one/"><img src="/assets/img/xtt-logo-transparent.png" alt="XTT"></a>
+     <nav class="acct-topnav" aria-label="XTT">
+       <a href="https://xtt.one/">Home</a>
+       <a href="https://xtt.one/play/">Apps</a>
+       <a href="https://developer.xtt.one/">Tools</a>
+       <a href="#appearancePanel" data-scroll="appearancePanel">Themes</a>
+       <a href="https://docs.xtt.one/index/">About</a>
+     </nav>
+     <div class="acct-search">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+       <input id="searchInput" type="search" placeholder="Search XTT..." aria-label="Search XTT">
+       <kbd>&#8984; K</kbd>
      </div>
-     <p class="error" id="pfpError" role="alert" hidden></p>
-    </div>
+     <button class="acct-icon-btn acct-bell" id="bellBtn" type="button" aria-label="Notifications">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>
+       <span class="bell-dot" id="bellDot"></span>
+     </button>
+     <button class="acct-top-avatar" id="topAvatar" type="button" aria-label="Your account">?</button>
+     <span class="acct-top-chev" aria-hidden="true">&#8964;</span>
+   </header>
 
-    <h2>Your XTT</h2>
-    <div class="cards">
-      <a class="card card-link" href="https://chat.xtt.one/" target="_blank" rel="noopener"><strong>XTTCHAT</strong><span>Servers, friends, messages.</span></a>
-      <a class="card card-link" href="https://search.xtt.one/" target="_blank" rel="noopener"><strong>XTTSEARCH</strong><span>Search + Pixie.</span></a>
-      <a class="card card-link" href="https://developer.xtt.one/" target="_blank" rel="noopener"><strong>DEVELOPER</strong><span>Portal, keys and tools.</span></a>
-      <a class="card card-link" href="https://download.xtt.one/" target="_blank" rel="noopener"><strong>DOWNLOAD</strong><span>Launcher and games.</span></a>
-      <a class="card card-link" href="https://docs.xtt.one/index/" target="_blank" rel="noopener"><strong>DOCS</strong><span>Guides and articles.</span></a>
-      <a class="card card-link" href="https://xtt.one/play/" target="_blank" rel="noopener"><strong>XTTPLAY</strong><span>Paper Clash and friends.</span></a>
-    </div>
-
-    <h2>Edit profile</h2>
-    <form class="card form" id="editForm" autocomplete="off">
-      <label>Display name<input id="editDisplay" maxlength="48" required></label>
-      <label>Email<input id="editEmail" type="email" maxlength="120"></label>
-      <label>Bio<textarea id="editBio" rows="3" maxlength="280" placeholder="Say something short."></textarea></label>
-      <label>Avatar color<input id="editColor" type="color" value="#9b8cff"></label>
-      <p class="error" id="editError" role="alert" hidden></p>
-      <button class="btn btn-primary" type="submit">Save profile</button>
-    </form>
-
-    <h2>Change password</h2>
-    <form class="card form" id="passForm" autocomplete="off">
-      <label>Current password<input id="passCurrent" type="password" autocomplete="current-password" required></label>
-      <label>New password<input id="passNew" type="password" autocomplete="new-password" required minlength="8"></label>
-      <label>Confirm new password<input id="passNew2" type="password" autocomplete="new-password" required></label>
-      <p class="error" id="passError" role="alert" hidden></p>
-      <button class="btn" type="submit">Change password</button>
-    </form>
-
-    <h2>Backup &amp; move</h2>
-    <div class="card form">
-      <p class="muted">Export downloads your account as a file (profile + salted password hash — <strong>treat it like a password</strong>, anyone with the file still needs your password to log in, but don't post it publicly). Import restores it in any browser.</p>
-      <div class="btn-row">
-        <button class="btn btn-primary" id="exportBtn" type="button">Export account file</button>
-        <label class="file-label btn-like">Import account file
-          <input id="importFileProfile" type="file" accept=".json,application/json">
-        </label>
+   <div class="acct-layout">
+    <aside class="acct-sidebar" id="sidebar">
+      <p class="side-label">ACCOUNT</p>
+      <nav class="side-nav" aria-label="Account">
+        <button class="side-item active" type="button" data-scroll="accountMain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>My Account</button>
+        <button class="side-item" type="button" data-scroll="securityPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Security</button>
+        <button class="side-item" type="button" data-scroll="sessionsPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>Sessions</button>
+        <button class="side-item" type="button" data-scroll="notificationsPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>Notifications</button>
+        <button class="side-item" type="button" data-scroll="appearancePanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/><path d="M12 21c4 0 9-2 9-6"/></svg>Appearance</button>
+        <button class="side-item" type="button" data-scroll="privacyPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Privacy &amp; Data</button>
+      </nav>
+      <p class="side-label">SERVICES</p>
+      <nav class="side-nav" aria-label="Services">
+        <button class="side-item" type="button" data-scroll="appsPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>My Apps</button>
+        <button class="side-item" type="button" data-scroll="toneCard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 4l3 3M14 7l3 3"/></svg>TONE ID</button>
+      </nav>
+      <div class="side-foot">
+        <button class="side-item side-signout" id="logoutBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>Sign Out</button>
       </div>
-      <p class="error" id="importErrorProfile" role="alert" hidden></p>
-    </div>
+    </aside>
+    <div class="acct-scrim" id="sidebarScrim" hidden></div>
 
-    <h2>Danger zone</h2>
-    <div class="card form danger">
-      <p class="muted">Deleting removes this stored account from XTT's registry and this browser. Export first if you might want it back.</p>
-      <label>Type your username to confirm<input id="deleteConfirm" autocomplete="off" placeholder="your-username"></label>
-      <button class="btn btn-danger" id="deleteBtn" type="button">Delete my account</button>
+    <div class="acct-content" id="accountMain">
+      <div class="note note-export" id="exportBanner" hidden>
+        <strong>Export your account file now.</strong>
+        <p>It's the backup that moves your account between addresses, browsers and devices.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="exportNowBtn" type="button">Export account file</button>
+          <button class="btn" id="exportLaterBtn" type="button">Later</button>
+        </div>
+      </div>
+
+      <h1 class="acct-title">My Account</h1>
+      <p class="acct-subtitle">Manage your profile, details and preferences.</p>
+
+      <div class="acct-banner" id="bannerCard">
+        <div class="banner-wing" aria-hidden="true"></div>
+        <label class="edit-banner" for="bannerFile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          Edit Banner
+        </label>
+        <input id="bannerFile" type="file" accept="image/*" hidden>
+        <button class="banner-remove" id="bannerRemove" type="button" hidden>Remove banner</button>
+        <div class="banner-profile">
+          <div class="avatar-wrap">
+            <div class="avatar" id="avatar" aria-hidden="true">?</div>
+            <label class="avatar-upload" title="Upload profile picture" aria-label="Upload profile picture">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              <input id="pfpFile" type="file" accept="image/*" hidden>
+            </label>
+          </div>
+          <div class="banner-meta">
+            <div class="banner-name-row">
+              <h2 id="profileDisplay">—</h2>
+              <span class="verified-check" id="verifiedCheck" title="Verified" hidden>
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.8 14.5 4l3.3-.4 1 3.2 3 1.5-1.2 3.1 1.2 3.1-3 1.5-1 3.2-3.3-.4L12 21.2 9.5 19l-3.3.4-1-3.2-3-1.5L3.4 11.6 2.2 8.5l3-1.5 1-3.2 3.3.4z"/><path d="m8.8 12.2 2.2 2.2 4.2-4.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <span class="badge-founder" id="profileBadge" hidden></span>
+            </div>
+            <p class="banner-sub banner-email" id="profileEmailLine"></p>
+            <p class="banner-sub banner-handle" id="profileHandle">@—</p>
+            <div class="banner-badges">
+              <span class="pill-verified" id="verifiedPill"><span class="dot"></span>Verified</span>
+              <span class="pill-tone" id="toneBadge">&#9835;&nbsp; TONE ID Not Connected</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="error acct-error" id="pfpError" role="alert" hidden></p>
+      <div class="pfp-actions">
+        <button class="link-btn" id="pfpRemove" type="button" hidden>Remove picture</button>
+      </div>
+
+      <div class="acct-grid">
+        <form class="acct-card profile-details" id="editForm" autocomplete="off">
+          <h3><svg class="card-ico mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>Profile Details<span class="card-chev mobile-only">&#8963;</span></h3>
+          <label>Display Name
+            <span class="field"><input id="editDisplay" maxlength="48" required><svg class="field-ico mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/></svg></span>
+          </label>
+          <label>Bio
+            <span class="field"><textarea id="editBio" rows="3" maxlength="160" placeholder="Say something short."></textarea><svg class="field-ico mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/></svg></span>
+          </label>
+          <p class="bio-count"><span id="bioCount">0</span> / 160</p>
+          <label>Website
+            <span class="field"><svg class="field-ico-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><input id="editWebsite" maxlength="200" placeholder="https://www.xtt.one"><svg class="field-ico mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/></svg></span>
+          </label>
+          <input id="editEmail" type="email" maxlength="120" hidden>
+          <input id="editColor" type="color" value="#9b8cff" hidden>
+          <p class="error" id="editError" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-cancel" id="cancelEdit" type="button">Cancel</button>
+            <button class="btn btn-save" type="submit">Save Changes</button>
+          </div>
+        </form>
+
+        <div class="acct-col">
+          <div class="acct-card">
+            <h3><svg class="card-ico mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01" stroke-linecap="round"/></svg>Account Information<span class="card-chev mobile-only">&#8963;</span></h3>
+            <button class="info-row" id="infoEmailRow" type="button" title="Change email">
+              <span class="info-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+              <span class="info-label">Email</span>
+              <span class="info-value" id="infoEmail">—</span>
+              <span class="pill-verified small" id="infoEmailVerified">Verified</span>
+              <span class="info-chev">&#8250;</span>
+            </button>
+            <button class="info-row" id="infoPasswordRow" type="button">
+              <span class="info-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 4l3 3M14 7l3 3"/></svg></span>
+              <span class="info-label">Password</span>
+              <span class="info-value" id="infoPassword">—</span>
+              <span class="info-chev">&#8250;</span>
+            </button>
+            <div class="info-row static">
+              <span class="info-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+              <span class="info-label">Joined</span>
+              <span class="info-value" id="infoJoined">—</span>
+            </div>
+            <p class="acct-since" id="profileSince"></p>
+            <p class="acct-bio" id="profileBio" hidden></p>
+          </div>
+
+          <div class="acct-card" id="preferencesCard">
+            <h3><svg class="card-ico mobile-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Preferences<span class="card-chev mobile-only">&#8964;</span></h3>
+            <div class="pref-row">
+              <span class="info-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg></span>
+              <span class="info-label">Language</span>
+              <select id="prefLanguage" aria-label="Language">
+                <option value="en">English</option><option value="ro">Rom&#226;n&#259;</option>
+                <option value="hu">Magyar</option><option value="it">Italiano</option>
+              </select>
+            </div>
+            <div class="pref-row">
+              <span class="info-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/></svg></span>
+              <span class="info-label">Theme</span>
+              <select id="prefTheme" aria-label="Theme">
+                <option>System</option><option>Dark</option><option>Light</option>
+              </select>
+            </div>
+            <div class="pref-row">
+              <span class="info-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/></svg></span>
+              <span class="info-label">Accent Color</span>
+              <span class="accent-select"><span class="accent-dot" id="accentDot"></span>
+                <select id="prefAccent" aria-label="Accent Color">
+                  <option>Blue</option><option>Violet</option><option>Pink</option>
+                  <option>Green</option><option>Orange</option>
+                </select>
+              </span>
+            </div>
+          </div>
+
+          <div class="acct-card tone-card" id="toneCard">
+            <span class="tone-ico">&#9835;</span>
+            <div class="tone-meta">
+              <strong>TONE ID</strong>
+              <span id="toneStatusText">Connect your TONE ID (VBC-XXXXXX)</span>
+            </div>
+            <button class="btn btn-connect" id="toneConnectBtn" type="button">Connect</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="acct-card acct-panel" id="securityPanel">
+        <h3>Security</h3>
+        <form class="form acct-form" id="passForm" autocomplete="off">
+          <label>Current password<input id="passCurrent" type="password" autocomplete="current-password" required></label>
+          <label>New password<input id="passNew" type="password" autocomplete="new-password" required minlength="8"></label>
+          <label>Confirm new password<input id="passNew2" type="password" autocomplete="new-password" required></label>
+          <p class="error" id="passError" role="alert" hidden></p>
+          <div><button class="btn btn-save" type="submit">Change password</button></div>
+        </form>
+      </section>
+
+      <section class="acct-card acct-panel" id="sessionsPanel">
+        <h3>Sessions</h3>
+        <p class="acct-muted" id="sessionInfo">This device is signed in.</p>
+        <button class="btn btn-cancel" id="sessionSignOut" type="button">Sign out this device</button>
+      </section>
+
+      <section class="acct-card acct-panel" id="notificationsPanel">
+        <h3>Notifications</h3>
+        <label class="toggle-row"><span>Account notifications</span>
+          <input type="checkbox" id="notifToggle" checked><span class="toggle" aria-hidden="true"></span></label>
+      </section>
+
+      <section class="acct-card acct-panel" id="appearancePanel">
+        <h3>Appearance</h3>
+        <p class="acct-muted">Theme and accent live in Preferences above — changes save instantly.</p>
+        <div class="swatches" id="accentSwatches"></div>
+      </section>
+
+      <section class="acct-card acct-panel" id="appsPanel">
+        <h3>My Apps</h3>
+        <div class="cards">
+          <a class="card card-link" href="https://chat.xtt.one/" target="_blank" rel="noopener"><strong>XTTCHAT</strong><span>Servers, friends, messages.</span></a>
+          <a class="card card-link" href="https://search.xtt.one/" target="_blank" rel="noopener"><strong>XTTSEARCH</strong><span>Search + Pixie.</span></a>
+          <a class="card card-link" href="https://developer.xtt.one/" target="_blank" rel="noopener"><strong>DEVELOPER</strong><span>Portal, keys and tools.</span></a>
+          <a class="card card-link" href="https://download.xtt.one/" target="_blank" rel="noopener"><strong>DOWNLOAD</strong><span>Launcher and games.</span></a>
+          <a class="card card-link" href="https://docs.xtt.one/index/" target="_blank" rel="noopener"><strong>DOCS</strong><span>Guides and articles.</span></a>
+          <a class="card card-link" href="https://xtt.one/play/" target="_blank" rel="noopener"><strong>XTTPLAY</strong><span>Paper Clash and friends.</span></a>
+        </div>
+      </section>
+
+      <section class="acct-card acct-panel" id="privacyPanel">
+        <h3>Privacy &amp; Data</h3>
+        <p class="acct-muted">Export downloads your account as a file (profile + salted password hash — <strong>treat it like a password</strong>). Import restores it in any browser.</p>
+        <div class="btn-row">
+          <button class="btn btn-save" id="exportBtn" type="button">Export account file</button>
+          <label class="file-label btn-like">Import account file
+            <input id="importFileProfile" type="file" accept=".json,application/json">
+          </label>
+        </div>
+        <p class="error" id="importErrorProfile" role="alert" hidden></p>
+        <div class="danger-zone">
+          <p class="acct-muted">Deleting removes this stored account from XTT's registry and this browser. Export first if you might want it back.</p>
+          <label class="acct-label">Type your username to confirm<input id="deleteConfirm" autocomplete="off" placeholder="your-username"></label>
+          <button class="btn btn-danger" id="deleteBtn" type="button">Delete my account</button>
+        </div>
+      </section>
     </div>
+   </div>
+
+   <nav class="acct-bottomnav" aria-label="XTT">
+     <a href="https://xtt.one/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</a>
+     <a href="https://xtt.one/play/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Apps</a>
+     <button type="button" data-scroll="appearancePanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/></svg>Themes</button>
+     <button type="button" class="active" data-scroll="accountMain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>Account</button>
+   </nav>
   </section>
 
   <footer class="foot auth-foot"><span>XTT Account · free forever</span></footer>
@@ -165,7 +338,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=15"></script>
-<script src="/assets/js/app.js?v=15"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=16"></script>
+<script src="/assets/js/app.js?v=16"></script>
 </body>
 </html>

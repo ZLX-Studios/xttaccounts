@@ -150,6 +150,10 @@ function cacheRecord(record) {
   const username = String(record.username || "").trim().toLowerCase();
   const { username: _drop, ...rest } = record;
   const prev = users[username];
+  /* A registry host running an older sanitizer strips newer profile
+     fields; never let that erase this device's banner/website/prefs. */
+  if (prev) for (const k of ["banner","website","prefs","toneId","picture","passwordChangedAt","notifications"])
+    if ((rest[k] === undefined || rest[k] === "" || rest[k] === null) && prev[k]) rest[k] = prev[k];
   users[username] = { ...rest, username, email: normEmail(rest.email), role: roleOf(rest),
     xuid: prev && prev.xuid ? xuidOf(prev) : xuidOf({ ...rest, username }) };
   saveUsers(users);
@@ -259,6 +263,38 @@ function initials(display, username) {
 }
 
 /* ---------- views ---------- */
+/* ---------- My Account (mockup) helpers ---------- */
+const ACCENTS = { Blue:"#3b82f6", Violet:"#8b5cf6", Pink:"#ec4899", Green:"#22c55e", Orange:"#f97316" };
+const prefsOf = (u) => ({ language:"en", theme:"System", accent:"Blue", ...((u && u.prefs) || {}) });
+const isVerified = (u) => Boolean(u) && (isFounder(u) || u.provider === "google");
+function applyPrefs(u) {
+  const prefs = prefsOf(u);
+  document.body.style.setProperty("--acc", ACCENTS[prefs.accent] || ACCENTS.Blue);
+  document.body.classList.toggle("light-acct", prefs.theme === "Light");
+  document.documentElement.lang = prefs.language || "en";
+}
+function relTime(iso) {
+  const t = Date.parse(iso || "");
+  if (!t) return "Not changed yet";
+  const days = Math.floor((Date.now() - t) / 864e5);
+  if (days <= 0) return "Changed today";
+  if (days === 1) return "Last changed yesterday";
+  if (days < 7) return "Last changed " + days + " days ago";
+  if (days < 30) { const w = Math.floor(days / 7);
+    return "Last changed " + w + (w === 1 ? " week" : " weeks") + " ago"; }
+  if (days < 365) { const m = Math.floor(days / 30);
+    return "Last changed " + m + (m === 1 ? " month" : " months") + " ago"; }
+  return "Last changed " + new Date(t).toLocaleDateString(undefined,
+    { day:"numeric", month:"short", year:"numeric" });
+}
+function fillProfileForm(user) {
+  $("#editDisplay").value = user.display || "";
+  $("#editEmail").value = user.email || "";
+  $("#editBio").value = user.bio || "";
+  $("#editWebsite").value = user.website || "";
+  $("#editColor").value = user.color || "#9b8cff";
+  $("#bioCount").textContent = String(($("#editBio").value || "").length);
+}
 function render() {
   const username = currentUsername();
   const user = username ? loadUsers()[username] : null;
@@ -270,29 +306,72 @@ function render() {
   const httpNotice = $("#httpNotice");
   if (httpNotice) httpNotice.hidden =
     !(location.protocol === "http:" && location.hostname !== "localhost");
-  if (!loggedIn) return;
+  if (!loggedIn) { document.body.classList.remove("light-acct"); return; }
+  applyPrefs(user);
   const banner = $("#exportBanner");
   if (banner) banner.hidden = !(justSignedUp || !hasExported(username));
-  $("#avatar").textContent = user.picture ? "" : initials(user.display, username);
-  $("#avatar").style.background = user.color || "#9b8cff";
-  $("#avatar").style.backgroundImage = user.picture ? "url(" + JSON.stringify(user.picture) + ")" : "";
+  const ini = initials(user.display, username);
+  const av = $("#avatar");
+  av.textContent = user.picture ? "" : ini;
+  av.style.backgroundImage = user.picture ? "url(" + JSON.stringify(user.picture) + ")" : "";
+  const top = $("#topAvatar");
+  top.textContent = user.picture ? "" : ini;
+  top.style.backgroundImage = user.picture ? "url(" + JSON.stringify(user.picture) + ")" : "";
+  const card = $("#bannerCard");
+  card.classList.toggle("has-banner", Boolean(user.banner));
+  card.style.backgroundImage = user.banner
+    ? "linear-gradient(180deg,rgba(5,5,26,.05) 40%,rgba(5,5,26,.55)),url(" +
+      JSON.stringify(user.banner) + ")" : "";
+  $("#bannerRemove").hidden = !user.banner;
   $("#profileDisplay").textContent = user.display;
+  const verified = isVerified(user);
+  $("#verifiedCheck").hidden = !verified;
+  const vp = $("#verifiedPill");
+  vp.classList.toggle("unverified", !verified);
+  vp.innerHTML = '<span class="dot"></span>' + (verified ? "Verified" : "Not verified");
   const badge = $("#profileBadge");
-  if (badge) { badge.hidden = !isFounder(user);
-    badge.textContent = isFounder(user) ? "★ Founder of XTT" : ""; }
-  /* Display name above, username/email below. No XUID in the UI. */
-  $("#profileHandle").textContent = "@" + username + (user.email ? " · " + user.email : "");
+  badge.hidden = !isFounder(user);
+  badge.textContent = isFounder(user) ? "★ Founder" : "";
+  $("#profileEmailLine").textContent = user.email || ("@" + username);
+  $("#profileHandle").textContent = "@" + username;
+  const tone = user.toneId || "";
+  $("#toneBadge").innerHTML = "&#9835;&nbsp; " +
+    (tone ? "TONE ID " + tone : "TONE ID Not Connected");
+  $("#toneStatusText").textContent = tone
+    ? "Connected as " + tone : "Connect your TONE ID (VBC-XXXXXX)";
+  $("#toneConnectBtn").textContent = tone ? "Disconnect" : "Connect";
   $("#profileBio").textContent = user.bio || "";
   $("#profileBio").hidden = !user.bio;
-  $("#profileSince").textContent = "Account created " +
-    new Date(user.created).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) +
-    " · stored by XTT for future sign-ins";
-  $("#editDisplay").value = user.display;
-  $("#editEmail").value = user.email || "";
-  $("#editBio").value = user.bio || "";
-  $("#editColor").value = user.color || "#9b8cff";
+  const joined = new Date(user.created);
+  $("#infoJoined").textContent = isNaN(joined) ? "—" : joined.toLocaleDateString("en-GB",
+    { day:"numeric", month:"short", year:"numeric" });
+  $("#profileSince").textContent = "Stored by XTT for future sign-ins";
+  $("#infoEmail").textContent = user.email || "No email";
+  const iev = $("#infoEmailVerified");
+  iev.hidden = !user.email;
+  iev.textContent = verified ? "Verified" : "Unverified";
+  iev.classList.toggle("unverified", !verified);
+  $("#infoPassword").textContent = relTime(user.passwordChangedAt);
+  const prefs = prefsOf(user);
+  $("#prefLanguage").value = prefs.language;
+  $("#prefTheme").value = prefs.theme;
+  $("#prefAccent").value = prefs.accent;
+  $("#accentDot").style.background = ACCENTS[prefs.accent] || ACCENTS.Blue;
+  document.querySelectorAll("#accentSwatches .swatch").forEach((el) =>
+    el.classList.toggle("active", el.dataset.accent === prefs.accent));
+  $("#notifToggle").checked = user.notifications !== false;
+  let since = "";
+  try { since = (JSON.parse(localStorage.getItem(SESSION_KEY)) || {}).since || ""; } catch (e) {}
+  $("#sessionInfo").textContent = "This device is signed in as @" + username +
+    (since ? " since " + new Date(since).toLocaleDateString(undefined,
+      { day:"numeric", month:"short", year:"numeric" }) : "") +
+    ". Your session cookie keeps you signed in across XTT subdomains for 30 days.";
+  /* Don't clobber in-progress typing on registry re-renders. */
+  const editing = ["editDisplay","editBio","editWebsite"].includes(
+    document.activeElement && document.activeElement.id);
+  if (!editing) fillProfileForm(user);
   $("#deleteConfirm").value = "";
-  const rm=$("#pfpRemove"); if(rm) rm.hidden=!user.picture;
+  $("#pfpRemove").hidden = !user.picture;
 }
 
 /* ---------- tabs ---------- */
@@ -398,34 +477,66 @@ $("#logoutBtn").addEventListener("click", () => {
   setSession(null); render(); updateAuthorizeLink(); toast("Logged out");
 });
 
+/* ---------- profile sync (shared by edit/pfp/banner/prefs/tone) ---------- */
+function profilePatchOf(u) {
+  return { display:u.display, email:u.email, bio:u.bio || "", color:u.color || "#9b8cff",
+    picture:u.picture || "", banner:u.banner || "", website:u.website || "",
+    prefs:prefsOf(u), toneId:u.toneId || "",
+    passwordChangedAt:u.passwordChangedAt || "",
+    notifications:u.notifications !== false, xuid:xuidOf(u) };
+}
+function syncProfile(username) {
+  const u = loadUsers()[username];
+  if (!u) return;
+  if (typeof xttWriteSessionCookie !== "undefined") xttWriteSessionCookie(u);
+  if (peer && peer.online && u.hash)
+    peer.request({ type:"update-profile", username, proof:u.hash, patch:profilePatchOf(u) })
+      .then((r) => { if (r && r.ok) cacheRecord(r.record); }).catch(() => {});
+}
+function saveProfileFields(fields, msg) {
+  const username = currentUsername(), users = loadUsers(), u = users[username];
+  if (!u) return false;
+  Object.assign(u, fields);
+  u.role = roleOf(u);
+  u.updatedAt = Date.now();
+  saveUsers(users);
+  render();
+  syncProfile(username);
+  if (msg) toast(msg);
+  return true;
+}
+
 /* ---------- edit profile ---------- */
+$("#editBio").addEventListener("input", (e) =>
+  { $("#bioCount").textContent = String(e.target.value.length); });
+$("#cancelEdit").addEventListener("click", () => {
+  const u = loadUsers()[currentUsername()];
+  if (u) fillProfileForm(u);
+  showError("editError", "");
+  toast("Changes cancelled");
+});
 $("#editForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("editError", "");
   const username = currentUsername();
-  const users = loadUsers();
-  if (!users[username]) return;
+  if (!loadUsers()[username]) return;
   const display = $("#editDisplay").value.trim();
   if (!display) return showError("editError", "Display name can't be empty.");
-  Object.assign(users[username], {
+  let website = $("#editWebsite").value.trim();
+  if (website) {
+    if (!/^https?:\/\//i.test(website)) website = "https://" + website;
+    try { const url = new URL(website);
+      if (!url.hostname.includes(".")) throw new Error("bad host");
+      website = url.href;
+    } catch (err) { return showError("editError", "That website address doesn't look right."); }
+  }
+  saveProfileFields({
     display,
     email: normEmail($("#editEmail").value),
-    bio: $("#editBio").value.trim(),
+    bio: $("#editBio").value.trim().slice(0, 160),
+    website,
     color: $("#editColor").value,
-  });
-  users[username].role = roleOf(users[username]);
-  users[username].updatedAt = Date.now();
-  saveUsers(users);
-  if (typeof xttWriteSessionCookie !== "undefined") xttWriteSessionCookie(users[username]);
-  render();
-  if (peer && peer.online) {
-    const u = users[username];
-    peer.request({ type: "update-profile", username, proof: u.hash,
-      patch: { display: u.display, email: u.email, bio: u.bio, color: u.color, picture: u.picture||"", xuid: xuidOf(u) } })
-      .then((r) => { if (r && r.ok) cacheRecord(r.record); })
-      .catch(() => {});
-  }
-  toast("Profile saved ✓");
+  }, "Profile saved ✓");
 });
 
 /* ---------- profile picture upload ----------
@@ -433,17 +544,8 @@ $("#editForm").addEventListener("submit", async (e) => {
    live in the local record and sync through the registry profile.
    Remove clears it back to initials / avatar color. */
 async function savePicture(dataUrl){
-  const username=currentUsername(), users=loadUsers(), u=users[username];
-  if(!u) return;
-  u.picture=dataUrl; u.updatedAt=Date.now(); saveUsers(users);
-  if(typeof xttWriteSessionCookie!=="undefined") xttWriteSessionCookie(u);
-  render();
-  if(peer&&peer.online&&u.hash)
-    peer.request({type:"update-profile",username,proof:u.hash,
-      patch:{display:u.display,email:u.email,bio:u.bio||"",color:u.color||"#9b8cff",
-        picture:dataUrl,xuid:xuidOf(u)}})
-      .then(r=>{if(r&&r.ok)cacheRecord({...r.record,picture:dataUrl});}).catch(()=>{});
-  toast(dataUrl?"Profile picture updated ✓":"Profile picture removed");
+  saveProfileFields({ picture:dataUrl },
+    dataUrl ? "Profile picture updated ✓" : "Profile picture removed");
 }
 $("#pfpFile").addEventListener("change",async(e)=>{
   const file=e.target.files[0]; e.target.value="";
@@ -465,6 +567,133 @@ $("#pfpFile").addEventListener("change",async(e)=>{
   }catch(err){ showError("pfpError","Upload failed: "+err.message); }
 });
 $("#pfpRemove").addEventListener("click",()=>savePicture(""));
+/* ---------- banner upload ----------
+   Center-cropped to a wide 1200x400 JPEG data URL so it can live in
+   the local record and sync through the registry profile. */
+$("#bannerFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  showError("pfpError", "");
+  if (!file) return;
+  if (!/^image\//.test(file.type)) return showError("pfpError", "Choose an image file.");
+  if (file.size > 12 * 1024 * 1024) return showError("pfpError", "That image is too large (12 MB max).");
+  try {
+    const bmp = await createImageBitmap(file).catch(async () => {
+      const img = new Image(); img.src = URL.createObjectURL(file);
+      await img.decode(); return img; });
+    const target = 3; /* 3:1 */
+    let sw = bmp.width, sh = bmp.width / target;
+    if (sh > bmp.height) { sh = bmp.height; sw = bmp.height * target; }
+    const c = document.createElement("canvas");
+    c.width = 1200; c.height = 400;
+    c.getContext("2d").drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2,
+      sw, sh, 0, 0, 1200, 400);
+    let url = c.toDataURL("image/jpeg", 0.82);
+    if (url.length > 148000) url = c.toDataURL("image/jpeg", 0.6);
+    if (url.length > 150000) {
+      c.width = 900; c.height = 300;
+      c.getContext("2d").drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2,
+        sw, sh, 0, 0, 900, 300);
+      url = c.toDataURL("image/jpeg", 0.65);
+    }
+    if (url.length > 150000) throw new Error("could not shrink that image enough");
+    saveProfileFields({ banner:url }, "Banner updated ✓");
+  } catch (err) { showError("pfpError", "Banner upload failed: " + err.message); }
+});
+$("#bannerRemove").addEventListener("click", () =>
+  saveProfileFields({ banner:"" }, "Banner removed"));
+
+/* ---------- preferences / tone / account rows / chrome ---------- */
+function savePrefs(patch) {
+  const u = loadUsers()[currentUsername()];
+  if (!u) return;
+  const prefs = { ...prefsOf(u), ...patch };
+  const fields = { prefs };
+  if (patch.accent && ACCENTS[patch.accent]) fields.color = ACCENTS[patch.accent];
+  saveProfileFields(fields, "Preferences saved ✓");
+}
+$("#prefLanguage").addEventListener("change", (e) => savePrefs({ language:e.target.value }));
+$("#prefTheme").addEventListener("change", (e) => savePrefs({ theme:e.target.value }));
+$("#prefAccent").addEventListener("change", (e) => savePrefs({ accent:e.target.value }));
+(function buildSwatches() {
+  const wrap = $("#accentSwatches");
+  for (const [name, hex] of Object.entries(ACCENTS)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "swatch"; b.dataset.accent = name;
+    b.title = name; b.setAttribute("aria-label", name + " accent");
+    b.style.background = hex;
+    b.addEventListener("click", () => savePrefs({ accent:name }));
+    wrap.appendChild(b);
+  }
+})();
+$("#notifToggle").addEventListener("change", (e) =>
+  saveProfileFields({ notifications:e.target.checked },
+    e.target.checked ? "Notifications on" : "Notifications off"));
+$("#toneConnectBtn").addEventListener("click", () => {
+  const u = loadUsers()[currentUsername()];
+  if (!u) return;
+  if (u.toneId) {
+    if (confirm("Disconnect TONE ID " + u.toneId + "?"))
+      saveProfileFields({ toneId:"" }, "TONE ID disconnected");
+    return;
+  }
+  const entered = prompt("Enter your TONE ID (like VBC-XXXXXX):", "");
+  if (entered === null) return;
+  const toneId = entered.trim().toUpperCase();
+  if (!/^[A-Z]{3}-[A-Z0-9]{6}$/.test(toneId))
+    return toast("That doesn't look like a TONE ID (VBC-XXXXXX)");
+  saveProfileFields({ toneId }, "TONE ID connected ✓");
+});
+$("#infoEmailRow").addEventListener("click", () => {
+  const u = loadUsers()[currentUsername()];
+  if (!u) return;
+  const entered = prompt("Email for your XTT Account:", u.email || "");
+  if (entered === null) return;
+  const email = normEmail(entered);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+    return toast("That email doesn't look right");
+  saveProfileFields({ email }, "Email saved ✓");
+});
+function scrollToPanel(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior:"smooth", block:"start" });
+  document.querySelectorAll(".side-item[data-scroll]").forEach((b) =>
+    b.classList.toggle("active", b.dataset.scroll === id));
+  $("#sidebar").classList.remove("open");
+  $("#sidebarScrim").hidden = true;
+}
+document.querySelectorAll("[data-scroll]").forEach((el) =>
+  el.addEventListener("click", (e) => { e.preventDefault(); scrollToPanel(el.dataset.scroll); }));
+$("#infoPasswordRow").addEventListener("click", () => {
+  scrollToPanel("securityPanel");
+  setTimeout(() => $("#passCurrent").focus(), 450);
+});
+$("#menuBtn").addEventListener("click", () => {
+  $("#sidebar").classList.add("open");
+  $("#sidebarScrim").hidden = false;
+});
+$("#sidebarScrim").addEventListener("click", () => {
+  $("#sidebar").classList.remove("open");
+  $("#sidebarScrim").hidden = true;
+});
+$("#bellBtn").addEventListener("click", () => {
+  $("#bellDot").hidden = true;
+  toast("No new notifications");
+});
+$("#topAvatar").addEventListener("click", () => scrollToPanel("accountMain"));
+$("#sessionSignOut").addEventListener("click", () => $("#logoutBtn").click());
+$("#searchInput").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const q = e.target.value.trim();
+  if (q) location.assign("https://search.xtt.one/keyword:" + encodeURIComponent(q));
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && currentUsername()) {
+    e.preventDefault();
+    const input = $("#searchInput");
+    if (input && input.offsetParent !== null) input.focus();
+  }
+});
+
 
 /* ---------- change password ---------- */
 $("#passForm").addEventListener("submit", async (e) => {
@@ -484,6 +713,7 @@ $("#passForm").addEventListener("submit", async (e) => {
   const oldHash = user.hash;
   user.salt = newSalt();
   user.hash = await hashPassword(next, user.salt);
+  user.passwordChangedAt = new Date().toISOString();
   user.updatedAt = Date.now();
   saveUsers(users);
   if (peer && peer.online)
@@ -704,8 +934,7 @@ async function signInWithGoogleClaims(claims) {
     setSession(found.username);
     if (peer && peer.online && u.hash)
       peer.request({ type: "update-profile", username: found.username, proof: u.hash,
-        patch: { display: u.display, email: u.email, bio: u.bio || "",
-          color: u.color || "#9b8cff", picture: u.picture||"", xuid: xuidOf(u) } }).catch(() => {});
+        patch: profilePatchOf(u) }).catch(() => {});
     return found.username;
   }
   const username = googleUsername(email, claims.sub, loadUsers());
