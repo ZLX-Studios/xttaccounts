@@ -16,7 +16,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=19">
+<link rel="stylesheet" href="/assets/css/main.css?v=20">
 </head>
 <body class="authorize-page auth-page">
 
@@ -333,9 +333,31 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
   <footer class="foot auth-foot"><span>XTT Account · free forever</span></footer>
 </main>
 
+<!-- Crop modal — shared by profile picture (square) and banner (wide) -->
+<div class="crop-overlay" id="cropOverlay" hidden>
+  <div class="crop-card" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+    <h3 id="cropTitle">Crop picture</h3>
+    <p class="crop-hint">Drag to position · pinch, scroll or use the slider to zoom</p>
+    <div class="crop-stage" id="cropStage">
+      <img id="cropImg" alt="" draggable="false">
+      <div class="crop-frame" aria-hidden="true"></div>
+    </div>
+    <div class="crop-controls">
+      <button class="crop-zoom-btn" id="cropZoomOut" type="button" aria-label="Zoom out">&minus;</button>
+      <input id="cropZoom" type="range" min="100" max="400" value="100" step="1" aria-label="Zoom">
+      <button class="crop-zoom-btn" id="cropZoomIn" type="button" aria-label="Zoom in">+</button>
+      <button class="crop-reset" id="cropReset" type="button">Reset</button>
+    </div>
+    <div class="crop-actions">
+      <button class="btn btn-cancel" id="cropCancel" type="button">Cancel</button>
+      <button class="btn btn-save" id="cropConfirm" type="button">Use this crop</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=19"></script>
-<script src="/assets/js/app.js?v=19"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=20"></script>
+<script src="/assets/js/app.js?v=20"></script>
 </body>
 </html>

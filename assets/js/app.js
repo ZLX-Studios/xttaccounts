@@ -539,65 +539,179 @@ $("#editForm").addEventListener("submit", async (e) => {
   }, "Profile saved ✓");
 });
 
-/* ---------- profile picture upload ----------
-   Resized to a 256x256 square JPEG data URL (~tens of KB) so it can
-   live in the local record and sync through the registry profile.
-   Remove clears it back to initials / avatar color. */
+/* ---------- profile picture / banner upload with cropping ----------
+   Picking a file opens a crop modal: drag to position, pinch / scroll /
+   slider to zoom. Square for the pfp, wide 3:1 for the banner. Confirm
+   renders the chosen region to a small JPEG data URL so it can live in
+   the local record and sync through the registry profile. */
 async function savePicture(dataUrl){
   saveProfileFields({ picture:dataUrl },
     dataUrl ? "Profile picture updated ✓" : "Profile picture removed");
 }
-$("#pfpFile").addEventListener("change",async(e)=>{
-  const file=e.target.files[0]; e.target.value="";
-  showError("pfpError","");
-  if(!file) return;
-  if(!/^image\//.test(file.type)) return showError("pfpError","Choose an image file.");
-  if(file.size>12*1024*1024) return showError("pfpError","That image is too large (12 MB max).");
-  try{
-    const bmp=await createImageBitmap(file).catch(async()=>{
-      const img=new Image(); img.src=URL.createObjectURL(file);
-      await img.decode(); return img;});
-    const side=Math.min(bmp.width,bmp.height), c=document.createElement("canvas");
-    c.width=c.height=256;
-    c.getContext("2d").drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,256,256);
-    let url=c.toDataURL("image/jpeg",0.85);
-    if(url.length>78000) url=c.toDataURL("image/jpeg",0.6);
-    if(url.length>80000) throw new Error("could not shrink that image enough");
-    await savePicture(url);
-  }catch(err){ showError("pfpError","Upload failed: "+err.message); }
-});
-$("#pfpRemove").addEventListener("click",()=>savePicture(""));
-/* ---------- banner upload ----------
-   Center-cropped to a wide 1200x400 JPEG data URL so it can live in
-   the local record and sync through the registry profile. */
-$("#bannerFile").addEventListener("change", async (e) => {
-  const file = e.target.files[0]; e.target.value = "";
+const crop = { kind:null, img:null, url:"", nw:0, nh:0,
+  vw:0, vh:0, scale:1, minScale:1, x:0, y:0, pointers:new Map(), pinchDist:0 };
+const cropStage = $("#cropStage"), cropImg = $("#cropImg"), cropZoom = $("#cropZoom");
+function cropClamp() {
+  crop.x = Math.min(0, Math.max(crop.vw - crop.nw * crop.scale, crop.x));
+  crop.y = Math.min(0, Math.max(crop.vh - crop.nh * crop.scale, crop.y));
+}
+function cropRender() {
+  cropClamp();
+  cropImg.style.width = crop.nw + "px";
+  cropImg.style.height = crop.nh + "px";
+  cropImg.style.transform =
+    "translate(" + crop.x + "px," + crop.y + "px) scale(" + crop.scale + ")";
+  cropZoom.value = String(Math.round(crop.scale / crop.minScale * 100));
+}
+function cropSetScale(next, cx, cy) {
+  const clamped = Math.min(crop.minScale * 4, Math.max(crop.minScale, next));
+  if (cx === undefined) { cx = crop.vw / 2; cy = crop.vh / 2; }
+  /* keep the image point under (cx,cy) fixed while zooming */
+  crop.x = cx - (cx - crop.x) * (clamped / crop.scale);
+  crop.y = cy - (cy - crop.y) * (clamped / crop.scale);
+  crop.scale = clamped;
+  cropRender();
+}
+function cropResetView() {
+  crop.scale = crop.minScale;
+  crop.x = (crop.vw - crop.nw * crop.scale) / 2;
+  crop.y = (crop.vh - crop.nh * crop.scale) / 2;
+  cropRender();
+}
+function cropClose() {
+  $("#cropOverlay").hidden = true;
+  document.body.classList.remove("crop-open");
+  crop.pointers.clear();
+  if (crop.url) URL.revokeObjectURL(crop.url);
+  crop.kind = null; crop.img = null; crop.url = "";
+  cropImg.removeAttribute("src");
+}
+async function openCropper(kind, file) {
   showError("pfpError", "");
   if (!file) return;
   if (!/^image\//.test(file.type)) return showError("pfpError", "Choose an image file.");
-  if (file.size > 12 * 1024 * 1024) return showError("pfpError", "That image is too large (12 MB max).");
+  if (file.size > 12 * 1024 * 1024)
+    return showError("pfpError", "That image is too large (12 MB max).");
+  const url = URL.createObjectURL(file);
+  const img = new Image();
   try {
-    const bmp = await createImageBitmap(file).catch(async () => {
-      const img = new Image(); img.src = URL.createObjectURL(file);
-      await img.decode(); return img; });
-    const target = 3; /* 3:1 */
-    let sw = bmp.width, sh = bmp.width / target;
-    if (sh > bmp.height) { sh = bmp.height; sw = bmp.height * target; }
-    const c = document.createElement("canvas");
-    c.width = 1200; c.height = 400;
-    c.getContext("2d").drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2,
-      sw, sh, 0, 0, 1200, 400);
-    let url = c.toDataURL("image/jpeg", 0.82);
-    if (url.length > 148000) url = c.toDataURL("image/jpeg", 0.6);
-    if (url.length > 150000) {
-      c.width = 900; c.height = 300;
-      c.getContext("2d").drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2,
-        sw, sh, 0, 0, 900, 300);
-      url = c.toDataURL("image/jpeg", 0.65);
-    }
-    if (url.length > 150000) throw new Error("could not shrink that image enough");
-    saveProfileFields({ banner:url }, "Banner updated ✓");
-  } catch (err) { showError("pfpError", "Banner upload failed: " + err.message); }
+    img.src = url;
+    await img.decode();
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    return showError("pfpError", "Upload failed: could not read that image.");
+  }
+  crop.kind = kind; crop.img = img; crop.url = url;
+  crop.nw = img.naturalWidth; crop.nh = img.naturalHeight;
+  $("#cropTitle").textContent = kind === "pfp" ? "Crop profile picture" : "Crop banner";
+  cropStage.classList.toggle("is-pfp", kind === "pfp");
+  cropStage.classList.toggle("is-banner", kind === "banner");
+  $("#cropOverlay").hidden = false;
+  document.body.classList.add("crop-open");
+  /* measure after the modal is visible so the stage has real size */
+  crop.vw = cropStage.clientWidth;
+  crop.vh = kind === "pfp" ? crop.vw : Math.round(crop.vw / 3);
+  cropStage.style.height = crop.vh + "px";
+  cropImg.src = url;
+  crop.minScale = Math.max(crop.vw / crop.nw, crop.vh / crop.nh);
+  cropResetView();
+  $("#cropConfirm").focus();
+}
+function cropOutput() {
+  const kind = crop.kind;
+  const sx = -crop.x / crop.scale, sy = -crop.y / crop.scale;
+  const sw = crop.vw / crop.scale, sh = crop.vh / crop.scale;
+  const c = document.createElement("canvas");
+  const render = (w, h, q) => {
+    c.width = w; c.height = h;
+    c.getContext("2d").drawImage(crop.img, sx, sy, sw, sh, 0, 0, w, h);
+    return c.toDataURL("image/jpeg", q);
+  };
+  if (kind === "pfp") {
+    let url = render(256, 256, 0.85);
+    if (url.length > 78000) url = render(256, 256, 0.6);
+    if (url.length > 80000) throw new Error("could not shrink that image enough");
+    return url;
+  }
+  let url = render(1200, 400, 0.82);
+  if (url.length > 148000) url = render(1200, 400, 0.6);
+  if (url.length > 150000) url = render(900, 300, 0.65);
+  if (url.length > 150000) throw new Error("could not shrink that image enough");
+  return url;
+}
+$("#cropConfirm").addEventListener("click", async () => {
+  if (!crop.kind) return;
+  try {
+    const url = cropOutput(), kind = crop.kind;
+    cropClose();
+    if (kind === "pfp") await savePicture(url);
+    else saveProfileFields({ banner:url }, "Banner updated ✓");
+  } catch (err) {
+    cropClose();
+    showError("pfpError", "Upload failed: " + err.message);
+  }
+});
+$("#cropCancel").addEventListener("click", cropClose);
+$("#cropOverlay").addEventListener("pointerdown", (e) => {
+  if (e.target === e.currentTarget) cropClose();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && crop.kind) cropClose();
+});
+$("#cropReset").addEventListener("click", cropResetView);
+cropZoom.addEventListener("input", (e) =>
+  cropSetScale(crop.minScale * Number(e.target.value) / 100));
+$("#cropZoomIn").addEventListener("click", () => cropSetScale(crop.scale * 1.25));
+$("#cropZoomOut").addEventListener("click", () => cropSetScale(crop.scale / 1.25));
+cropStage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = cropStage.getBoundingClientRect();
+  cropSetScale(crop.scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1),
+    e.clientX - r.left, e.clientY - r.top);
+}, { passive:false });
+cropStage.addEventListener("dblclick", cropResetView);
+cropStage.addEventListener("pointerdown", (e) => {
+  cropStage.setPointerCapture(e.pointerId);
+  crop.pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (crop.pointers.size === 2) {
+    const [a, b] = [...crop.pointers.values()];
+    crop.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+  }
+});
+cropStage.addEventListener("pointermove", (e) => {
+  const prev = crop.pointers.get(e.pointerId);
+  if (!prev) return;
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  crop.pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (crop.pointers.size === 1) {
+    crop.x += dx; crop.y += dy;
+    cropRender();
+  } else if (crop.pointers.size === 2) {
+    const [a, b] = [...crop.pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    const r = cropStage.getBoundingClientRect();
+    if (crop.pinchDist > 0)
+      cropSetScale(crop.scale * dist / crop.pinchDist,
+        (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+    crop.pinchDist = dist;
+    crop.x += dx / 2; crop.y += dy / 2;
+    cropRender();
+  }
+});
+const cropPointerEnd = (e) => {
+  crop.pointers.delete(e.pointerId);
+  if (crop.pointers.size < 2) crop.pinchDist = 0;
+};
+cropStage.addEventListener("pointerup", cropPointerEnd);
+cropStage.addEventListener("pointercancel", cropPointerEnd);
+$("#pfpFile").addEventListener("change", (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  openCropper("pfp", file);
+});
+$("#pfpRemove").addEventListener("click", () => savePicture(""));
+$("#bannerFile").addEventListener("change", (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  openCropper("banner", file);
 });
 $("#bannerRemove").addEventListener("click", () =>
   saveProfileFields({ banner:"" }, "Banner removed"));
