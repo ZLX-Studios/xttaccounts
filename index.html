@@ -16,7 +16,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/assets/img/xtt-logo-transparent.png">
-<link rel="stylesheet" href="/assets/css/main.css?v=20">
+<link rel="stylesheet" href="/assets/css/main.css?v=21">
 </head>
 <body class="authorize-page auth-page">
 
@@ -145,15 +145,15 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
         <label class="edit-banner" for="bannerFile">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
           Edit Banner
+          <input class="file-input-cover" id="bannerFile" type="file" accept="image/*,.heic,.heif" aria-label="Upload banner image">
         </label>
-        <input id="bannerFile" type="file" accept="image/*" hidden>
         <button class="banner-remove" id="bannerRemove" type="button" hidden>Remove banner</button>
         <div class="banner-profile">
           <div class="avatar-wrap">
             <div class="avatar" id="avatar" aria-hidden="true">?</div>
-            <label class="avatar-upload" title="Upload profile picture" aria-label="Upload profile picture">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-              <input id="pfpFile" type="file" accept="image/*" hidden>
+            <label class="avatar-upload" for="pfpFile" title="Upload profile picture" aria-label="Upload profile picture">
+              <span class="avatar-camera" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+              <input class="file-input-cover" id="pfpFile" type="file" accept="image/*,.heic,.heif" aria-label="Upload profile picture">
             </label>
             <button class="pfp-remove" id="pfpRemove" type="button" title="Remove picture" aria-label="Remove picture" hidden>&times;</button>
           </div>
@@ -357,7 +357,7 @@ location.replace("https://"+location.host+location.pathname+location.search+loca
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="/assets/js/xtt-accounts-peer.js?v=20"></script>
-<script src="/assets/js/app.js?v=20"></script>
+<script src="/assets/js/xtt-accounts-peer.js?v=21"></script>
+<script src="/assets/js/app.js?v=21"></script>
 </body>
 </html>

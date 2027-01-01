@@ -582,23 +582,46 @@ function cropClose() {
   $("#cropOverlay").hidden = true;
   document.body.classList.remove("crop-open");
   crop.pointers.clear();
-  if (crop.url) URL.revokeObjectURL(crop.url);
+  if (crop.url && crop.url.startsWith("blob:")) URL.revokeObjectURL(crop.url);
   crop.kind = null; crop.img = null; crop.url = "";
   cropImg.removeAttribute("src");
+}
+function loadCropImage(file) {
+  /* iOS Safari: decode() can reject HEIC/large photos that a plain <img>
+     load handles fine, and file.type is sometimes empty. Try object URL
+     load first, then a FileReader data URL as the last resort. */
+  const trySrc = (src) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => img.naturalWidth ? resolve(img) : reject(new Error("empty image"));
+    img.onerror = () => reject(new Error("load failed"));
+    img.src = src;
+    if (img.decode) img.decode().then(() => {
+      if (img.naturalWidth) resolve(img);
+    }).catch(() => { /* onload/onerror above decide */ });
+  });
+  const url = URL.createObjectURL(file);
+  return trySrc(url).then((img) => ({ img, url })).catch(() =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => trySrc(reader.result)
+        .then((img) => { URL.revokeObjectURL(url); resolve({ img, url:reader.result }); })
+        .catch(reject);
+      reader.onerror = () => reject(new Error("read failed"));
+      reader.readAsDataURL(file);
+    }).catch((err) => { URL.revokeObjectURL(url); throw err; }));
 }
 async function openCropper(kind, file) {
   showError("pfpError", "");
   if (!file) return;
-  if (!/^image\//.test(file.type)) return showError("pfpError", "Choose an image file.");
+  const looksImage = /^image\//.test(file.type || "") || !file.type ||
+    /\.(heic|heif|jpe?g|png|gif|webp|bmp|avif)$/i.test(file.name || "");
+  if (!looksImage) return showError("pfpError", "Choose an image file.");
   if (file.size > 12 * 1024 * 1024)
     return showError("pfpError", "That image is too large (12 MB max).");
-  const url = URL.createObjectURL(file);
-  const img = new Image();
+  let img, url;
   try {
-    img.src = url;
-    await img.decode();
+    ({ img, url } = await loadCropImage(file));
   } catch (err) {
-    URL.revokeObjectURL(url);
     return showError("pfpError", "Upload failed: could not read that image.");
   }
   crop.kind = kind; crop.img = img; crop.url = url;
@@ -615,7 +638,7 @@ async function openCropper(kind, file) {
   cropImg.src = url;
   crop.minScale = Math.max(crop.vw / crop.nw, crop.vh / crop.nh);
   cropResetView();
-  $("#cropConfirm").focus();
+  try { $("#cropConfirm").focus({ preventScroll:true }); } catch (e) {}
 }
 function cropOutput() {
   const kind = crop.kind;
@@ -704,13 +727,15 @@ const cropPointerEnd = (e) => {
 };
 cropStage.addEventListener("pointerup", cropPointerEnd);
 cropStage.addEventListener("pointercancel", cropPointerEnd);
+$("#pfpFile").addEventListener("click", (e) => { e.target.value = ""; });
 $("#pfpFile").addEventListener("change", (e) => {
-  const file = e.target.files[0]; e.target.value = "";
+  const file = e.target.files && e.target.files[0];
   openCropper("pfp", file);
 });
 $("#pfpRemove").addEventListener("click", () => savePicture(""));
+$("#bannerFile").addEventListener("click", (e) => { e.target.value = ""; });
 $("#bannerFile").addEventListener("change", (e) => {
-  const file = e.target.files[0]; e.target.value = "";
+  const file = e.target.files && e.target.files[0];
   openCropper("banner", file);
 });
 $("#bannerRemove").addEventListener("click", () =>
