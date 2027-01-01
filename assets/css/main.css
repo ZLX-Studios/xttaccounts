@@ -265,7 +265,7 @@ body.account-page{
   background:linear-gradient(160deg,#1b1b4d,#0a0a2e 70%);
   clip-path:polygon(38% 0,46% 0,62% 52%,100% 78%,100% 100%,30% 100%,44% 58%)}
 .acct-banner.has-banner .banner-wing{display:none}
-.edit-banner{position:absolute;top:18px;right:18px;z-index:3;display:flex;align-items:center;gap:8px;
+.edit-banner{position:absolute;top:18px;right:18px;z-index:3;display:flex;flex-direction:row;align-items:center;gap:8px;white-space:nowrap;
   background:rgba(30,27,75,.55);backdrop-filter:blur(6px);color:#fff;font-weight:600;font-size:.9rem;
   padding:9px 16px;border-radius:10px;cursor:pointer;border:1px solid rgba(255,255,255,.14)}
 .edit-banner svg{width:17px;height:17px}
@@ -306,7 +306,10 @@ body.account-page{
   border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 15px;
   font-size:.88rem;font-weight:600;backdrop-filter:blur(4px)}
 .acct-error{margin:10px 2px 0}
-.pfp-actions{min-height:8px}
+.pfp-remove{position:absolute;top:-4px;left:-4px;z-index:4;width:28px;height:28px;border-radius:50%;
+  background:rgba(20,8,24,.85);color:#fda4af;border:1.5px solid rgba(253,164,175,.55);
+  font-size:1rem;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.pfp-remove:hover{background:rgba(80,16,36,.9)}
 .link-btn{background:none;border:0;color:#fda4af;font:inherit;font-size:.88rem;cursor:pointer;padding:6px 2px}
 .acct-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:start}
 .acct-col{display:flex;flex-direction:column;gap:24px;min-width:0}
@@ -413,25 +416,36 @@ body.account-page.light-acct{background:#eef0ff;color:#17173a}
   .acct-bell{margin-left:auto}
   .acct-top-avatar{width:38px;height:38px}
   .acct-top-chev{display:none}
-  .acct-layout{padding:22px 16px 110px;gap:0}
+  .acct-layout{padding:18px 14px 104px;gap:0}
   .acct-sidebar{position:fixed;top:0;left:0;bottom:0;z-index:60;width:min(300px,85vw);
     border-radius:0 18px 18px 0;transform:translateX(-105%);transition:transform .25s ease;overflow-y:auto}
   .acct-sidebar.open{transform:none}
-  .acct-title{font-size:2rem}
-  .acct-subtitle{font-size:1rem;max-width:34ch}
-  .acct-banner{min-height:196px}
-  .banner-profile{padding:30px 20px 24px;gap:18px}
-  .acct-banner .avatar{width:112px;height:112px;font-size:2.3rem}
-  .avatar-upload{width:34px;height:34px}
-  .banner-name-row h2{font-size:1.55rem}
-  .verified-check,.verified-check svg{width:22px;height:22px}
+  .acct-title{font-size:1.8rem}
+  .acct-subtitle{font-size:.94rem;max-width:36ch;margin-bottom:18px}
+  .acct-banner{min-height:0;--av:84px;border-radius:16px}
+  .banner-profile{padding:52px 16px 18px;gap:14px;align-items:flex-start}
+  .acct-banner .avatar{width:var(--av);height:var(--av);font-size:1.7rem;border-width:2.5px}
+  .avatar-upload{width:30px;height:30px;right:0;bottom:0}
+  .avatar-upload svg{width:15px;height:15px}
+  .pfp-remove{width:24px;height:24px;font-size:.9rem}
+  .banner-meta{flex:1}
+  .banner-name-row{gap:6px}
+  .banner-name-row h2{font-size:1.32rem;line-height:1.18;overflow-wrap:anywhere;min-width:0}
+  .verified-check,.verified-check svg{width:20px;height:20px}
+  .badge-founder{font-size:.68rem;padding:2px 8px;white-space:nowrap}
   .banner-email{display:none}
-  .banner-handle{display:block;margin-bottom:10px}
-  .edit-banner{top:14px;right:14px;padding:7px 12px;font-size:.84rem}
-  .banner-remove{top:54px;right:14px}
-  .pill-verified,.pill-tone{font-size:.8rem;padding:5px 11px}
+  .banner-handle{display:block;font-size:.9rem;margin:3px 0 10px}
+  .edit-banner{top:10px;right:10px;padding:5px 10px;font-size:.78rem;gap:6px;border-radius:8px}
+  .edit-banner svg{width:14px;height:14px}
+  .banner-remove{top:42px;right:10px;padding:4px 9px;font-size:.72rem;border-radius:8px}
+  .banner-badges{gap:6px;flex-wrap:nowrap;width:calc(100% + var(--av) + 14px);
+    margin-left:calc(-1 * (var(--av) + 14px))}
+  .pill-verified,.pill-tone{font-size:.72rem;padding:4px 10px;white-space:nowrap}
+  .pill-verified .dot{width:6px;height:6px}
+  .acct-grid{margin-top:16px;gap:16px}
+  .acct-col{gap:16px}
   .mobile-only{display:block}
-  .acct-card{padding:22px 20px}
+  .acct-card{padding:20px 18px}
   .info-label{min-width:74px}
   .pref-row select{min-width:150px}
   .form-actions .btn-cancel,.form-actions .btn-save{flex:1;padding:13px 10px}
@@ -444,4 +458,9 @@ body.account-page.light-acct{background:#eef0ff;color:#17173a}
   .acct-bottomnav .active{color:#a855f7}
   .account-page .note{margin:16px 16px 0}
   .account-page .toast{bottom:96px}
+}
+@media(max-width:380px){
+  .acct-banner{--av:76px}
+  .banner-name-row h2{font-size:1.22rem}
+  .pill-verified,.pill-tone{font-size:.68rem;padding:4px 8px}
 }
