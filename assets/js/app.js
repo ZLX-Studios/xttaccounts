@@ -14,7 +14,9 @@ const ITERATIONS = 120000;
 let toastTimer = null;
 function toast(msg) {
   const t = $("#toast");
-  t.textContent = msg; t.hidden = false;
+  /* XUIDs never appear in UI copy — only in the ?xuid= URL. */
+  t.textContent = String(msg).replace(/\s*·?\s*XUID\s+(?:xauth|XTT)-[A-Za-z0-9]{8,24}/gi, "")
+    .replace(/\b(?:xauth|XTT)-[A-Za-z0-9]{8,24}\b/gi, ""); t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
 }
@@ -83,7 +85,10 @@ function findLocalAccount(identifier) {
 }
 function saveUsers(users) { localStorage.setItem(USERS_KEY, JSON.stringify(users)); }
 function currentUsername() {
-  try { const u=(JSON.parse(localStorage.getItem(SESSION_KEY)) || {}).username;
+  /* Sessions never expire by date/year: "since" is informational only and
+     is never compared against today (2026 session == valid in 2027+). */
+  try { const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+    const u = typeof s === "string" ? s : (s || {}).username;
     return u ? String(u).trim().toLowerCase() : null; }
   catch (e) { return null; }
 }
@@ -232,8 +237,8 @@ function render() {
   const badge = $("#profileBadge");
   if (badge) { badge.hidden = !isFounder(user);
     badge.textContent = isFounder(user) ? "★ Founder of XTT" : ""; }
-  $("#profileHandle").textContent = "@" + username + (user.email ? " · " + user.email : "") +
-    " · XUID " + xuidOf(user);
+  /* Display name above, username/email below. No XUID in the UI. */
+  $("#profileHandle").textContent = "@" + username + (user.email ? " · " + user.email : "");
   $("#profileBio").textContent = user.bio || "";
   $("#profileBio").hidden = !user.bio;
   $("#profileSince").textContent = "Account created " +

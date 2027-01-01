@@ -33,7 +33,10 @@ function cacheRecord(r){if(!r||!r.username)return;const users=loadUsers();const 
   const prev=users[username];
   users[username]={...r,username,email:normEmail(r.email),role:isFounder(r)?"founder":"member",
     xuid:prev&&prev.xuid?xuidOf(prev):xuidOf({...r,username})};saveUsers(users)}
-function sessionUsername(){try{return String((JSON.parse(localStorage.getItem(SESSION_KEY))||{}).username||"").toLowerCase()}catch(e){return""}}
+/* Sessions never expire by date/year: "since" is informational only and is
+   never compared against today, so a 2026 session stays valid in 2027+. */
+function sessionUsername(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY));
+  return String((typeof s==="string"?s:(s||{}).username)||"").trim().toLowerCase()}catch(e){return""}}
 function detectedAccounts(){
   /* Passwordless selection is for accounts already on this device only.
      Accounts merely seen through registry sync are not sign-in proof. */
@@ -90,6 +93,10 @@ function xttSha256(bytes){
 }
 const shaHex=str=>Array.from(xttSha256(enc.encode(str))).map(b=>b.toString(16).padStart(2,"0")).join("");
 function buildAuthorizeRedirect(user,routeValue,ts){
+  /* Proof timestamp is generated here, at redirect time (after the 900ms
+     validating screen) — never precomputed before validation. The ts
+     parameter exists only so tests can simulate a fixed clock. */
+  if(!Number.isFinite(ts))ts=Date.now();
   const xuid=xuidOf(user),xuidQ="/?xuid="+encodeURIComponent(xuid);
   if(routeValue&&/^developer$/i.test(routeValue.id)){
     const proof=shaHex(user.hash+":"+user.username+":"+ts);
@@ -118,7 +125,9 @@ function renderSelect(){
     b.querySelector(".account-avatar").textContent=initials(a);
     b.querySelector(".account-avatar").style.background=a.color||"#9b8cff";
     b.querySelector("strong").textContent=a.display||a.username;
-    b.querySelector(".muted").textContent="@"+a.username+(a.email?" · "+a.email:"")+" · "+xuidOf(a);
+    /* Display name on top; username/email underneath. XUID is never shown
+       in the UI — it only travels in the ?xuid= redirect URL. */
+    b.querySelector(".muted").textContent="@"+a.username+(a.email?" · "+a.email:"");
     b.addEventListener("click",()=>authorizeAccount(a.username));
     box.appendChild(b);
   }
@@ -133,7 +142,7 @@ async function authorizeAccount(username){
   const started=Date.now();
   const localUser=loadUsers()[username];
   $("#validatingText").textContent=localUser
-    ?"Confirming @"+localUser.username+" and preparing your redirect."
+    ?"Confirming "+(localUser.display||localUser.username)+" (@"+localUser.username+") and preparing your redirect."
     :"Confirming your account and preparing your redirect.";
   showView("validatingView");
   try{
@@ -144,10 +153,10 @@ async function authorizeAccount(username){
        record. Offline is fine: the device-stored account is the proof. */
     await Promise.race([startPeer(),new Promise(r=>setTimeout(r,2500))]);
     if(peer&&peer.online){
-      const sr=await peer.request({type:"get-salt",identifier:username}).catch(()=>null);
+      const sr=await peer.request({type:"get-salt",identifier:username},4000).catch(()=>null);
       if(sr&&sr.ok){
         const reply=await peer.request({type:"login",identifier:username,username:sr.username,
-          hash:localUser.hash}).catch(()=>null);
+          hash:localUser.hash},4000).catch(()=>null);
         if(reply&&reply.ok&&reply.record){cacheRecord(reply.record);user=loadUsers()[reply.record.username]||reply.record}
         else if(reply&&reply.error==="wrong-password")
           throw new Error("We couldn't validate that account on this device. Open your XTT Account page to recover it, then try again.");
@@ -161,11 +170,12 @@ async function authorizeAccount(username){
        local validation is effectively instant. */
     const wait=Math.max(0,900-(Date.now()-started));
     if(wait)await new Promise(r=>setTimeout(r,wait));
-    location.replace(buildAuthorizeRedirect(user,route,Date.now()));
+    location.replace(buildAuthorizeRedirect(user,route)); /* fresh proof ts, generated at redirect */
   }catch(err){
     validating=false;
     renderSelect();
-    showError(err&&err.message?err.message:"We couldn't validate that account. Please try again.");
+    showError((err&&err.message?err.message:"We couldn't validate that account.")+
+      " Tap your account above to try again.");
   }
 }
 async function init(){
