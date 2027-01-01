@@ -37,13 +37,24 @@ function cacheRecord(r){if(!r||!r.username)return;const users=loadUsers();const 
    never compared against today, so a 2026 session stays valid in 2027+. */
 function sessionUsername(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY));
   return String((typeof s==="string"?s:(s||{}).username)||"").trim().toLowerCase()}catch(e){return""}}
+function readSessionCookie(){return typeof xttReadSessionCookie!=="undefined"?xttReadSessionCookie():null}
 function detectedAccounts(){
   /* Passwordless selection is for accounts already on this device only.
-     Accounts merely seen through registry sync are not sign-in proof. */
+     Accounts merely seen through registry sync are not sign-in proof.
+     The .xtt.one session cookie counts as on-device proof: it is how a
+     signed-in session survives localStorage clears and reaches other
+     subdomains with no registry sync. */
   const wanted=route&&!route.placeholder?route.account.toLowerCase().replace(/^@/,""):"";
   const session=sessionUsername();
-  const rank=a=>(a.username===wanted||normEmail(a.email)===wanted)?0:a.username===session?1:2;
-  return Object.values(loadUsers()).sort((a,b)=>rank(a)-rank(b)||String(a.username).localeCompare(String(b.username)))}
+  const users=loadUsers();
+  const c=readSessionCookie();
+  if(c&&!users[c.username])
+    users[c.username]={username:c.username,xuid:c.xuid,display:c.display,email:c.email,
+      color:c.color,created:c.created,role:isFounder(c)?"founder":"member",
+      salt:"",hash:"",cookieOnly:true};
+  const rank=a=>(a.username===wanted||normEmail(a.email)===wanted)?0:
+    (c&&a.username===c.username)?1:a.username===session?2:3;
+  return Object.values(users).sort((a,b)=>rank(a)-rank(b)||String(a.username).localeCompare(String(b.username)))}
 function initials(u){const p=String(u.display||u.username||"?").trim().split(/\s+/).filter(Boolean);
   return ((p[0]||"?")[0]+(p[1]?p[1][0]:"")).toUpperCase()}
 let peer=null,peerReady=null,selected=null,route=null,validating=false;
@@ -52,7 +63,14 @@ function registryStatus(mode){const el=$("#registryStatus");if(!el)return;
 function refreshKnownRecords(){
   if(!peer||!peer.registry)return;
   const known=loadUsers();
-  for(const r of Object.values(peer.registry))if(r&&r.username&&known[String(r.username).toLowerCase()])cacheRecord(r);
+  for(const r of Object.values(peer.registry)){
+    if(!r||!r.username)continue;
+    const cur=known[String(r.username).toLowerCase()];
+    /* Only refresh accounts already on this device, and never overwrite
+       local credentials with a divergent registry record (different
+       hash) — that divergence is what made sign-in fail persistently. */
+    if(cur&&(!cur.hash||r.hash===cur.hash))cacheRecord(r);
+  }
 }
 function startPeer(){
   if(peerReady)return peerReady;
@@ -146,26 +164,36 @@ async function authorizeAccount(username){
     :"Confirming your account and preparing your redirect.";
   showView("validatingView");
   try{
-    if(!localUser||!localUser.hash||!localUser.salt)
+    const cookie=readSessionCookie();
+    const cookieProof=Boolean(cookie&&cookie.username===username);
+    if(!localUser||(!cookieProof&&(!localUser.hash||!localUser.salt)))
       throw new Error("That account is no longer available on this device. Create an account or recover it from the account page.");
     let user=localUser;
     /* Give the registry a brief chance to validate the stored session
        record. Offline is fine: the device-stored account is the proof. */
     await Promise.race([startPeer(),new Promise(r=>setTimeout(r,2500))]);
-    if(peer&&peer.online){
+    if(peer&&peer.online&&localUser.hash){
       const sr=await peer.request({type:"get-salt",identifier:username},4000).catch(()=>null);
       if(sr&&sr.ok){
         const reply=await peer.request({type:"login",identifier:username,username:sr.username,
           hash:localUser.hash},4000).catch(()=>null);
         if(reply&&reply.ok&&reply.record){cacheRecord(reply.record);user=loadUsers()[reply.record.username]||reply.record}
-        else if(reply&&reply.error==="wrong-password")
-          throw new Error("We couldn't validate that account on this device. Open your XTT Account page to recover it, then try again.");
+        /* Registry holds a divergent record for this username (created on
+           another origin/device with a different password). The account
+           stored on THIS device — or the session cookie — is the proof
+           for passwordless sign-in; a registry mismatch must not hard-
+           block it. That throw was the persistent sign-in failure. */
+        else if(reply&&reply.error==="wrong-password"){/* proceed locally */}
       }else{
         peer.request({type:"sync-push",records:[localUser]}).catch(()=>{});
       }
     }
-    user={...user,username:String(user.username).toLowerCase(),xuid:xuidOf(user)};cacheRecord(user);
+    user={...user,username:String(user.username).toLowerCase(),xuid:xuidOf(user)};
+    if(user.hash)cacheRecord(user);
     localStorage.setItem(SESSION_KEY,JSON.stringify({username:user.username,xuid:user.xuid,since:new Date().toISOString()}));
+    /* Session cookie for every XTT subdomain: Developer logs in from
+       this alone, no registry sync required. */
+    if(typeof xttWriteSessionCookie!=="undefined")xttWriteSessionCookie(user);
     /* Keep the validating screen visible long enough to read, even when
        local validation is effectively instant. */
     const wait=Math.max(0,900-(Date.now()-started));

@@ -93,8 +93,42 @@ function currentUsername() {
   catch (e) { return null; }
 }
 function setSession(username) {
-  if (username) localStorage.setItem(SESSION_KEY, JSON.stringify({ username, since: new Date().toISOString() }));
-  else localStorage.removeItem(SESSION_KEY);
+  if (username) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ username, since: new Date().toISOString() }));
+    /* Cross-subdomain session cookie (Domain=.xtt.one): Developer and
+       every other XTT subdomain read this to log in with no registry sync. */
+    const u = loadUsers()[username];
+    if (u && typeof xttWriteSessionCookie !== "undefined") xttWriteSessionCookie(u);
+  } else {
+    localStorage.removeItem(SESSION_KEY);
+    if (typeof xttClearSessionCookie !== "undefined") xttClearSessionCookie();
+  }
+}
+function readSessionCookie() {
+  return typeof xttReadSessionCookie !== "undefined" ? xttReadSessionCookie() : null;
+}
+/* Accounts reads the cookie too: if the local session is gone (cleared
+   storage, fresh browser profile) but the .xtt.one cookie is alive,
+   restore the session from it. If the full record isn't on this device,
+   keep a profile-only stub from the cookie so the profile renders and
+   authorize can validate via the cookie; password operations need the
+   real record (registry sync / import) and say so instead of failing. */
+function restoreSessionFromCookie() {
+  if (currentUsername() && loadUsers()[currentUsername()]) {
+    const u = loadUsers()[currentUsername()];
+    if (typeof xttWriteSessionCookie !== "undefined") xttWriteSessionCookie(u);
+    return;
+  }
+  const c = readSessionCookie();
+  if (!c) return;
+  const users = loadUsers();
+  if (!users[c.username]) {
+    users[c.username] = { username: c.username, xuid: c.xuid, display: c.display,
+      email: c.email, role: roleOf(c), bio: "", color: c.color || "#9b8cff",
+      created: c.created, updatedAt: 0, salt: "", hash: "", cookieOnly: true };
+    saveUsers(users);
+  }
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ username: c.username, since: new Date().toISOString() }));
 }
 
 /* ---------- peer registry ---------- */
@@ -128,7 +162,13 @@ function importRegistryCache() {
   for (const rec of Object.values(peer.registry)) {
     if (!rec || !rec.username) continue;
     const cur = users[rec.username];
-    if (!cur || (rec.updatedAt || 0) >= (cur.updatedAt || 0) || roleOf(rec) !== roleOf(cur))
+    /* Never overwrite this device's credentials with a divergent registry
+       record (same username, different salt/hash from another origin's
+       signup): that silently replaced the password hash and broke every
+       later sign-in. Profile sync only when hashes match, or when the
+       local copy is a cookie-only stub with no credentials yet. */
+    if (!cur || !cur.hash || (rec.hash === cur.hash &&
+        ((rec.updatedAt || 0) >= (cur.updatedAt || 0) || roleOf(rec) !== roleOf(cur))))
       cacheRecord(rec);
   }
 }
@@ -266,8 +306,20 @@ $("#tabSignup").addEventListener("click", () => showTab("signup"));
 $("#gotoSignup").addEventListener("click", (e) => { e.preventDefault(); showTab("signup"); });
 
 /* ---------- signup ---------- */
+let signingUp = false;
 $("#signupForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (signingUp) return;
+  signingUp = true;
+  const submitBtn = e.target.querySelector('[type="submit"]');
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Creating…"; }
+  try { await signup(e); }
+  finally {
+    signingUp = false;
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Create free account"; }
+  }
+});
+async function signup(e) {
   showError("signupError", "");
   const display = $("#suDisplay").value.trim();
   const username = normUser($("#suUser").value);
@@ -283,19 +335,48 @@ $("#signupForm").addEventListener("submit", async (e) => {
     created: new Date().toISOString(), updatedAt: Date.now(),
     salt, hash: await hashPassword(pass, salt),
   };
-  await peerReady;
+  /* Already registered (this device or the registry) is not a dead end:
+     if the password matches the existing account, this is a sign-in —
+     recover the session instead of bouncing the user between a failing
+     sign-in and a "username taken" signup forever. */
+  const existingLocal = loadUsers()[username] ||
+    (email ? Object.values(loadUsers()).find((u) => normEmail(u.email) === email) : null);
+  if (existingLocal && existingLocal.hash && await verify(existingLocal, pass)) {
+    setSession(existingLocal.username);
+    e.target.reset(); render(); updateAuthorizeLink();
+    toast("Welcome back, " + (existingLocal.display || existingLocal.username) + " ✓");
+    return;
+  }
+  await Promise.race([peerReady, new Promise((r) => setTimeout(r, 6000))]);
   if (peer && peer.online) {
     const reply = await peer.request({ type: "register", record }).catch(() => null);
-    if (reply && !reply.ok)
-      return showError("signupError", reply.error === "username-taken"
-        ? "That username is taken on the XTT registry. Log in, or pick another."
-        : reply.error === "email-taken" ? "That email is already registered."
-        : "Registry rejected the signup (" + reply.error + ").");
+    if (reply && !reply.ok) {
+      if (reply.error === "username-taken" || reply.error === "email-taken") {
+        const ident = reply.error === "email-taken" && email ? email : username;
+        const sr = await peer.request({ type: "get-salt", identifier: ident }).catch(() => null);
+        if (sr && sr.ok) {
+          const hash = await hashPassword(pass, sr.salt);
+          const login = await peer.request({ type: "login", identifier: ident, hash }).catch(() => null);
+          if (login && login.ok && login.record) {
+            cacheRecord(login.record);
+            setSession(login.record.username);
+            e.target.reset(); render(); updateAuthorizeLink();
+            toast("Welcome back, " + (login.record.display || login.record.username) + " ✓");
+            return;
+          }
+        }
+        return showError("signupError", reply.error === "username-taken"
+          ? "That username is already registered and that password doesn't match it. Sign in, recover from your account file, or pick another username."
+          : "That email is already registered and that password doesn't match it. Sign in or recover from your account file.");
+      }
+      return showError("signupError", "Registry rejected the signup (" + reply.error + ").");
+    }
     if (reply && reply.ok) cacheRecord(reply.record);
-    else cacheRecord(record);
+    else if (!existingLocal) cacheRecord(record);
+    else return showError("signupError", "That account already exists on this device. Sign in instead.");
   } else {
-    if (loadUsers()[username])
-      return showError("signupError", "That username is already registered. Log in, or pick another.");
+    if (existingLocal)
+      return showError("signupError", "That account already exists on this device and that password doesn't match it. Sign in or recover from your account file.");
     cacheRecord(record);
   }
   setSession(username);
@@ -304,13 +385,13 @@ $("#signupForm").addEventListener("submit", async (e) => {
   render();
   toast(isFounder(record) ? "Welcome, Founder ★ Export your account file above."
     : "Welcome to XTT, " + display + " ✓ Export your account file above.");
-});
+}
 
 /* Sign-in lives on /authorize/?id=#ACCOUNT%/[account]/account.select */
 function updateAuthorizeLink(){const l=$("#authorizeLink");if(!l)return;const known=Object.keys(loadUsers());
   l.href="/authorize/?id=#ACCOUNT%/"+(known.length?encodeURIComponent(known[0]):"[account]")+"/account.select"}
 $("#logoutBtn").addEventListener("click", () => {
-  setSession(null); render(); toast("Logged out");
+  setSession(null); render(); updateAuthorizeLink(); toast("Logged out");
 });
 
 /* ---------- edit profile ---------- */
@@ -331,6 +412,7 @@ $("#editForm").addEventListener("submit", async (e) => {
   users[username].role = roleOf(users[username]);
   users[username].updatedAt = Date.now();
   saveUsers(users);
+  if (typeof xttWriteSessionCookie !== "undefined") xttWriteSessionCookie(users[username]);
   render();
   if (peer && peer.online) {
     const u = users[username];
@@ -350,6 +432,8 @@ $("#passForm").addEventListener("submit", async (e) => {
   const users = loadUsers();
   const user = users[username];
   if (!user) return;
+  if (!user.hash)
+    return showError("passError", "This session came from your sign-in cookie; the full account record hasn't synced to this browser yet, so the password can't be changed here yet.");
   if (!(await verify(user, $("#passCurrent").value)))
     return showError("passError", "Current password is wrong.");
   const next = $("#passNew").value;
@@ -455,6 +539,7 @@ $("#deleteBtn").addEventListener("click", () => {
 });
 
 /* ---------- init ---------- */
+restoreSessionFromCookie();
 render();updateAuthorizeLink();
 (function(){const q=new URLSearchParams(location.search);
   if(q.get("signup")==="1"&&!currentUsername())showTab("signup");

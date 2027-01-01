@@ -95,7 +95,7 @@ python3 -m http.server 8000
 - White, light-only company-style page (forced light even in device dark mode). Only shown when a registered account is stored/signed in on this device: click the account — no password prompt — then a validating loading screen confirms the stored session/record internally and redirects with `?xuid=`. Registry gossip alone never grants sign-in.
 - No account detected → redirect to `/?signup=1&msg=...` with message, signup tab open.
 - Developer sign-in uses `#DEVELOPER%` and returns to developer.xtt.one with a 30-minute proof (timestamp generated at redirect, after the validating screen).
-- Cache `?v=12`.
+- Cache `?v=13`.
 
 ## Update: XUID redirect
 - Every account has a stable XUID (XTT Unique User Identifier, e.g. `xauth-7K3QX9A2MZ4P`), generated at signup and stored in the account record; its suffix never changes (profile/password/sync preserve it). Legacy accounts get a deterministic derived XUID, then stored.
@@ -105,4 +105,15 @@ python3 -m http.server 8000
 
 ## Update: minimalist auth pages
 - Sign-in/register (`index.html`) and authorize have **no top bar**: white, light-only, one centered card (logo, title, tabs/forms), almost no copy. The old registry wall-of-text is a tiny status line under the card; account recovery is a collapsed "Can't sign in?" section keeping the import-file flow. Profile view shares the white style.
-- Cache `?v=12`.
+- Cache `?v=13`.
+
+## Session cookie (cross-subdomain)
+
+Sign-in (signup, authorize, recovery) sets `xtt_session` with
+`Domain=.xtt.one; Path=/; Max-Age=2592000; SameSite=Lax; Secure` (30 days).
+Value is base64url JSON `{username,xuid,display,email,color,created,iat,exp,proof}`
+— no password, salt or hash. Every XTT subdomain can read it, so
+developer.xtt.one logs in from the cookie alone with no PeerJS registry
+sync; Accounts itself restores the session from it if localStorage was
+cleared. Logout/delete clear it. `proof` is an integrity check, not
+server-verified auth (no server secret exists yet).
