@@ -288,8 +288,9 @@ body.account-page{
 .banner-name-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .banner-name-row h2{margin:0;font-size:2.15rem;color:#fff;letter-spacing:-.01em;
   text-shadow:0 2px 14px rgba(0,0,0,.45)}
-.verified-check{width:27px;height:27px;color:#2f9bff;flex:none;display:inline-grid;place-items:center}
-.verified-check svg{width:27px;height:27px}
+.verified-check{width:27px;height:27px;color:#2f9bff;flex:none;display:inline-grid;place-items:center;
+  align-self:center;line-height:0;transform:translateY(-2px)}
+.verified-check svg{width:27px;height:27px;display:block}
 .badge-founder{border-color:#f9d976;color:#ffe27a;background:rgba(90,70,0,.45)}
 .banner-sub{margin:3px 0 14px;color:#ececff;font-size:1.02rem;text-shadow:0 1px 10px rgba(0,0,0,.5);
   overflow-wrap:anywhere}
